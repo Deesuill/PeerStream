@@ -114,21 +114,21 @@ void NetworkManager::configureSocket(QTcpSocket *socket)
 
     connect(
         m_socket,
-        &QTcpSocket::connected;
+        &QTcpSocket::connected,
         this,
         &NetworkManager::onConnected
     );
 
     connect(
         m_socket,
-        &QTcpSocket::disconnected;
+        &QTcpSocket::disconnected,
         this,
         &NetworkManager::onDisconnected
     );
 
     connect(
         m_socket,
-        &QTcpSocket::errorOccurred;
+        &QTcpSocket::errorOccurred,
         this,
         &NetworkManager::onSocketError
     );
@@ -142,7 +142,7 @@ void NetworkManager::onConnected()
     setStatus(
         QString("Connected to %1:%2")
         .arg(m_socket->peerAddress().toString())
-        .arg(m_socket->peetPort())
+        .arg(m_socket->peerPort())
     );
 }
 
@@ -152,7 +152,7 @@ void NetworkManager::onDisconnected()
     setStatus("Peer disconnected");
 }
 
-void NetworkManager::onSocketError(QAbstractSocket::SOcketError error)
+void NetworkManager::onSocketError(QAbstractSocket::SocketError error)
 {
     if(!m_socket)
         return;
@@ -184,8 +184,8 @@ void NetworkManager::releaseSocket()
     QTcpSocket *socket = m_socket;
     m_socket = nullptr;
 
-    QObject::disconnnect(socket, nullptr, this, nullptr);
+    QObject::disconnect(socket, nullptr, this, nullptr);
 
-    socket->abort()
+    socket->abort();
     socket->deleteLater();
 }
