@@ -1,0 +1,22 @@
+# Build artifacts
+build/
+build-*/
+out/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+
+# IDE
+.vscode/
+.idea/
+*.user
+
+# Qt
+.qt/
+.qtc_clangd/
+
+# Temporary files
+*.o
+*.log
+*.swp
