@@ -4,6 +4,7 @@
 #include <QString>
 #include <QTcpServer>
 #include <QTcpSocket>
+#include <QByteArray>
 
 class NetworkManager : public QObject
 {
@@ -23,21 +24,27 @@ class NetworkManager : public QObject
         Q_INVOKABLE void startListening(int port);
         Q_INVOKABLE void connectToPeer(const QString &host, int port);
         Q_INVOKABLE void disconnectPeer();
+        Q_INVOKABLE void sendMessage(const QString &message);
 
     signals:
         void stateChanged();
+        void messageReceived(const QString &message);
+        void messageSent(const QString &message);
 
     private slots:
         void onNewConnection();
         void onConnected();
         void onDisconnected();
         void onSocketError(QAbstractSocket::SocketError error);
+        void onReadyRead();
 
     private:
         QTcpServer m_server;
         QTcpSocket *m_socket = nullptr;
 
         QString m_status = "Not Connected";
+
+        QByteArray m_receiveBuffer;
 
         void configureSocket(QTcpSocket *socket);
         void releaseSocket();

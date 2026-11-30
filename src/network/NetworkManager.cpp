@@ -5,12 +5,7 @@
 
 NetworkManager::NetworkManager(QObject *parent) : QObject(parent)
 {
-    connect(
-        &m_server,
-        &QTcpServer::newConnection,
-        this,
-        &NetworkManager::onNewConnection
-    );
+    connect(&m_server, &QTcpServer::newConnection, this, &NetworkManager::onNewConnection);
 }
 
 QString NetworkManager::status() const
@@ -112,26 +107,13 @@ void NetworkManager::configureSocket(QTcpSocket *socket)
     m_socket = socket;
     m_socket -> setParent(this);
 
-    connect(
-        m_socket,
-        &QTcpSocket::connected,
-        this,
-        &NetworkManager::onConnected
-    );
+    connect(m_socket, &QTcpSocket::connected, this, &NetworkManager::onConnected);
 
-    connect(
-        m_socket,
-        &QTcpSocket::disconnected,
-        this,
-        &NetworkManager::onDisconnected
-    );
+    connect(m_socket, &QTcpSocket::disconnected, this, &NetworkManager::onDisconnected);
 
-    connect(
-        m_socket,
-        &QTcpSocket::errorOccurred,
-        this,
-        &NetworkManager::onSocketError
-    );
+    connect(m_socket, &QTcpSocket::errorOccurred, this, &NetworkManager::onSocketError);
+
+    connect(m_socket, &QTcpSocket::readyRead, this, &NetworkManager::onReadyRead);
 }
 
 void NetworkManager::onConnected()
@@ -144,6 +126,9 @@ void NetworkManager::onConnected()
         .arg(m_socket->peerAddress().toString())
         .arg(m_socket->peerPort())
     );
+
+    if (m_socket && m_socket->bytesAvailable() > 0)
+        onReadyRead();
 }
 
 void NetworkManager::onDisconnected()
@@ -178,6 +163,8 @@ void NetworkManager::disconnectPeer()
 
 void NetworkManager::releaseSocket()
 {
+    m_receiveBuffer.clear();
+
     if (!m_socket)
         return;
 
@@ -188,4 +175,76 @@ void NetworkManager::releaseSocket()
 
     socket->abort();
     socket->deleteLater();
+}
+
+void NetworkManager::sendMessage(const QString &message)
+{
+    if (!connected() || message.trimmed().isEmpty())
+        return;
+
+    if (message.contains('\n') || message.contains('\r'))
+        return;
+    
+    QByteArray data = message.toUtf8();
+
+    if (data.size() > 65536)
+        return;
+
+    data.append('\n');
+
+    const qint64 written = m_socket-> write(data);
+
+    if (written != data.size())
+    {
+        if (connected())
+        {
+            releaseSocket();
+            setStatus("Failed to queue complete message.");
+        }
+
+        return;
+    }
+
+    qInfo() << "[TX]" << message;
+
+    emit messageSent(message);
+}
+
+void NetworkManager::onReadyRead()
+{
+    if (!m_socket)
+        return;
+
+    m_receiveBuffer.append(m_socket->readAll());
+
+    while (true)
+    {
+        const qsizetype delimiterIndex = m_receiveBuffer.indexOf('\n');
+
+        if (delimiterIndex == -1)
+            break;
+
+        if (delimiterIndex > 65536)
+        {
+            releaseSocket();
+            setStatus("Protocol error: Message too large");
+            return;
+        }
+
+        QByteArray messageData = m_receiveBuffer.left(delimiterIndex);
+
+        m_receiveBuffer.remove(0, delimiterIndex + 1);
+
+        QString message = QString::fromUtf8(messageData);
+
+        qInfo() << "[RX]" << message;
+
+        emit messageReceived(message);
+    }
+
+    if (m_receiveBuffer.size() > 65536)
+    {
+        releaseSocket();
+        setStatus("Protocol error: Receive buffer too large");
+    }
 }
