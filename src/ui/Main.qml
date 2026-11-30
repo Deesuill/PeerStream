@@ -15,6 +15,8 @@ ApplicationWindow {
     visible: true
     title: "PeerStream"
 
+   property string latencyText: "-"
+
     function addMessage(author, message) {
         messageModel.append({
             "author": author,
@@ -46,6 +48,19 @@ ApplicationWindow {
             root.addMessage("You", message)
             messageInput.clear()
             messageInput.forceActiveFocus()
+        }
+
+        function onPingResult(miliseconds) {
+            root.latencyText = miliseconds + " ms"
+        }
+
+        function onPingTimedOut() {
+            root.latencyText = "Timeout"
+        }
+
+        function onStateChanged() {
+            if (!networkManager.connected)
+                root.latencyText = "-"
         }
     }
 
@@ -176,6 +191,33 @@ ApplicationWindow {
                         Layout.fillWidth: true
 
                         wrapMode: Text.WordWrap
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+
+                    Button {
+                        text: "Ping peer"
+
+                        enabled: networkManager.connected
+
+                        onClicked: networkManager.pingPeer()
+                    }
+
+                    Label {
+                        text: "RTT: " + root.latencyText
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                    }
+
+                    Label {
+                        text: "PSVP v1"
+
+                        color: "#808080"
+                        font.pixelSize: 12
                     }
                 }
             }

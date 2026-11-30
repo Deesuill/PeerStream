@@ -2,9 +2,13 @@
 
 #include <QObject>
 #include <QString>
+#include <QByteArray>
 #include <QTcpServer>
 #include <QTcpSocket>
-#include <QByteArray>
+#include <QElapsedTimer>
+#include <QTimer>
+
+#include "Protocol.h"
 
 class NetworkManager : public QObject
 {
@@ -24,12 +28,18 @@ class NetworkManager : public QObject
         Q_INVOKABLE void startListening(int port);
         Q_INVOKABLE void connectToPeer(const QString &host, int port);
         Q_INVOKABLE void disconnectPeer();
+
         Q_INVOKABLE void sendMessage(const QString &message);
+        Q_INVOKABLE void pingPeer();
 
     signals:
         void stateChanged();
+
         void messageReceived(const QString &message);
         void messageSent(const QString &message);
+
+        void pingResult(qint64 miliseconds);
+        void pingTimedOut();
 
     private slots:
         void onNewConnection();
@@ -46,7 +56,15 @@ class NetworkManager : public QObject
 
         QByteArray m_receiveBuffer;
 
+        QElapsedTimer m_pingTimer;
+        QTimer m_pingTimeout;
+
+        QByteArray m_pendingPing;
+
         void configureSocket(QTcpSocket *socket);
         void releaseSocket();
         void setStatus(const QString &status);
+
+        bool sendPacket(Protocol::MessageType type, const QByteArray &payload);
+        void handleMessage(const Protocol::Message &message);
 };

@@ -24,6 +24,9 @@ qt_add_executable(PeerStream
 
     src/network/NetworkManager.h
     src/network/NetworkManager.cpp
+
+    src/network/Protocol.h
+    src/network/Protocol.cpp
 )
 
 qt_add_qml_module(PeerStream

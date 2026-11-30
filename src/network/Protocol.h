@@ -25,7 +25,7 @@ namespace Protocol
         StopStream  = 0x14
     };
 
-    structMessage
+    struct Message
     {
         MessageType type = MessageType::Text;
         QByteArray payload;

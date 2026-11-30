@@ -2,10 +2,22 @@
 
 #include <QHostAddress>
 #include <QDebug>
+#include <QtEndian>
+#include <QRandomGenerator>
 
 NetworkManager::NetworkManager(QObject *parent) : QObject(parent)
 {
     connect(&m_server, &QTcpServer::newConnection, this, &NetworkManager::onNewConnection);
+    
+    m_pingTimeout.setSingleShot(true);
+    
+    connect(&m_pingTimeout, &QTimer::timeout, this, [this](){
+        m_pendingPing.clear();
+        m_pingTimer.invalidate();
+
+        qWarning() << "[PING] Timeout";
+        emit pingTimedOut();
+    });
 }
 
 QString NetworkManager::status() const
@@ -106,6 +118,7 @@ void NetworkManager::configureSocket(QTcpSocket *socket)
 {
     m_socket = socket;
     m_socket -> setParent(this);
+    m_socket -> setReadBufferSize(256*1024);
 
     connect(m_socket, &QTcpSocket::connected, this, &NetworkManager::onConnected);
 
@@ -165,6 +178,10 @@ void NetworkManager::releaseSocket()
 {
     m_receiveBuffer.clear();
 
+    m_pendingPing.clear();
+    m_pingTimer.invalidate();
+    m_pingTimeout.stop();
+
     if (!m_socket)
         return;
 
@@ -182,69 +199,172 @@ void NetworkManager::sendMessage(const QString &message)
     if (!connected() || message.trimmed().isEmpty())
         return;
 
-    if (message.contains('\n') || message.contains('\r'))
-        return;
+    const QByteArray payload = message.toUtf8();
     
-    QByteArray data = message.toUtf8();
-
-    if (data.size() > 65536)
-        return;
-
-    data.append('\n');
-
-    const qint64 written = m_socket-> write(data);
-
-    if (written != data.size())
+    if (!sendPacket(Protocol::MessageType::Text, payload))
     {
-        if (connected())
-        {
-            releaseSocket();
-            setStatus("Failed to queue complete message.");
-        }
-
         return;
     }
 
-    qInfo() << "[TX]" << message;
+    qInfo() << "[TX][TEXT]" << message;
 
     emit messageSent(message);
 }
 
 void NetworkManager::onReadyRead()
 {
+    QTcpSocket *socket = m_socket;
+
     if (!m_socket)
         return;
 
-    m_receiveBuffer.append(m_socket->readAll());
+    constexpr qint64 ReadChunkSize = 64 * 1024;
 
-    while (true)
+    while( m_socket == socket && socket->bytesAvailable() > 0)
     {
-        const qsizetype delimiterIndex = m_receiveBuffer.indexOf('\n');
+        const QByteArray chunk = socket->read(ReadChunkSize);
 
-        if (delimiterIndex == -1)
+        if (chunk.isEmpty())
             break;
 
-        if (delimiterIndex > 65536)
+        m_receiveBuffer.append(chunk);
+
+        while(m_socket == socket)
         {
-            releaseSocket();
-            setStatus("Protocol error: Message too large");
-            return;
+            Protocol::Message message;
+            QString error;
+
+            const auto result = Protocol::deserialize(m_receiveBuffer, message, error);
+
+            if(result == Protocol::ParseResult::Incomplete)
+                break;
+
+            if(result == Protocol::ParseResult::Invalid)
+            {
+                releaseSocket();
+                setStatus("Protocol error: " + error);
+                return;
+            }
+
+            handleMessage(message);
         }
-
-        QByteArray messageData = m_receiveBuffer.left(delimiterIndex);
-
-        m_receiveBuffer.remove(0, delimiterIndex + 1);
-
-        QString message = QString::fromUtf8(messageData);
-
-        qInfo() << "[RX]" << message;
-
-        emit messageReceived(message);
-    }
-
-    if (m_receiveBuffer.size() > 65536)
-    {
-        releaseSocket();
-        setStatus("Protocol error: Receive buffer too large");
     }
 }
+
+bool NetworkManager::sendPacket(Protocol::MessageType type, const QByteArray &payload)
+{
+    if (!connected())
+        return false;
+
+    const QByteArray packet = Protocol::serialize(type, payload);
+
+    if (packet.isEmpty())
+    {
+        qWarning() << "[Protocol] Serialization failed";
+        return false;
+    }
+
+    constexpr qint64 MaxQueuedBytes = 16 * 1024 * 1024;
+
+    if (m_socket-> bytesToWrite() + packet.size() > MaxQueuedBytes)
+    {
+        qWarning() << "[Network] Send buffer full";
+        return false;
+    }
+
+    const qint64 written = m_socket->write(packet);
+
+    if (written != packet.size())
+    {
+        releaseSocket();
+        setStatus("Failed to queue complete packet");
+        return false;
+    }
+
+    return true;
+}
+
+void NetworkManager::handleMessage(const Protocol::Message &message)
+{
+    switch(message.type)
+    {
+        case Protocol::MessageType::Text:
+        {
+            const QString text = QString::fromUtf8(message.payload);
+
+            qInfo() << "[RX][TEXT]" << text;
+
+            emit messageReceived(text);
+            break;
+        }
+
+        case Protocol::MessageType::Ping:
+        {
+           qInfo() << "[RX][PING]";
+           
+           if (sendPacket(Protocol::MessageType::Pong, message.payload))
+           {
+                qInfo() << "[TX][PONG]";
+           }
+           break;
+        }
+
+        case Protocol::MessageType::Pong:
+        {
+            if (m_pendingPing.isEmpty() || message.payload != m_pendingPing)
+            {
+                break;
+            }
+
+            const qint64 elapsed = m_pingTimer.elapsed();
+
+            m_pingTimeout.stop();
+            m_pingTimer.invalidate();
+            m_pendingPing.clear();
+
+            qInfo() << "[RX][PONG]" << elapsed << "ms";
+
+            emit pingResult(elapsed);
+            break;
+        }
+
+        default:
+        {
+            releaseSocket();
+            setStatus("Unsupported message type");
+            break;
+        }
+    }
+}
+
+void NetworkManager::pingPeer()
+{
+    if(!connected())
+        return;
+
+    if(!m_pendingPing.isEmpty())
+        return;
+
+    const quint64 token = QRandomGenerator::global()->generate64();
+
+    QByteArray payload(8, '\0');
+    qToBigEndian<quint64>(token, payload.data());
+
+    m_pendingPing = payload;
+
+    m_pingTimer.start();
+    m_pingTimeout.start(5000);
+
+    if(!sendPacket(Protocol::MessageType::Ping, payload))
+    {
+        m_pendingPing.clear();
+        m_pingTimer.invalidate();
+        m_pingTimeout.stop();
+
+        return;
+    }
+
+    qInfo() << "[TX][PING]";
+}
+
+//

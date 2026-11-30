@@ -82,7 +82,7 @@ namespace Protocol
         if (!validPayloadSize(type, payloadSize))
         {
             error = "Invalid message type or payload size";
-            return ParseResult::Invalid
+            return ParseResult::Invalid;
         }
 
         const qsizetype totalSize = HeaderSize + payloadSize;
