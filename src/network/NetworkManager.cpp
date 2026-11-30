@@ -350,6 +350,8 @@ void NetworkManager::handleMessage(const Protocol::Message &message)
                     << message.payload.size() << "bytes";
 
             emit imageReceived(image);
+
+            emit imageTransferred(false, image.width(), image.height());
             break;
         }
 
@@ -457,6 +459,8 @@ void NetworkManager::sendImage(const QUrl &fileUrl)
             << payload.size() << "bytes";
 
     emit imageSent(image.convertToFormat(QImage::Format_RGB888));
+
+    emit imageTransferred(true, image.width(), image.height());
 }
 
 //

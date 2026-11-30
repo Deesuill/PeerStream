@@ -2,20 +2,25 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs
 
 ApplicationWindow {
     id: root
 
-    width: 900
-    height: 700
+    width: 1200
+    height: 850
 
-    minimumWidth: 400
-    minimumHeight: 600
+    minimumWidth: 800
+    minimumHeight: 700
 
     visible: true
     title: "PeerStream"
 
-   property string latencyText: "-"
+    property string latencyText: "-"
+    property int localImageRevision: 0
+    property int remoteImageRevision: 0
+
+    property string imageStatus: "No images transferred"
 
     function addMessage(author, message) {
         messageModel.append({
@@ -50,8 +55,8 @@ ApplicationWindow {
             messageInput.forceActiveFocus()
         }
 
-        function onPingResult(miliseconds) {
-            root.latencyText = miliseconds + " ms"
+        function onPingResult(milliseconds) {
+            root.latencyText = milliseconds + " ms"
         }
 
         function onPingTimedOut() {
@@ -61,6 +66,20 @@ ApplicationWindow {
         function onStateChanged() {
             if (!networkManager.connected)
                 root.latencyText = "-"
+        }
+
+        function onImageTransferred(outgoing, width, height) {
+            if (outgoing)
+                root.localImageRevision++
+            else
+                root.remoteImageRevision++
+
+            root.imageStatus = (outgoing ? "Sent: " : "Received: ")
+                + width + " × " + height + " — RGB24"
+        }
+
+        function onImageError(error) {
+            root.imageStatus = "Error: " + error
         }
     }
 
@@ -223,135 +242,250 @@ ApplicationWindow {
             }
         }
 
-        GroupBox {
-            title: "Data transmission"
-
+        RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            spacing: 12
 
-            ColumnLayout {
-                anchors.fill: parent
+            GroupBox {
+                title: "Image transmission"
 
-                spacing: 8
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.preferredWidth: 600
 
-                ListView {
-                    id: messageList
+                ColumnLayout {
+                    anchors.fill: parent
+                    spacing: 8
 
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
+                    Label {
+                        text: "Last sent image"
+                        font.bold: true
+                    }
 
-                    model: messageModel
-
-                    spacing: 6
-                    clip: true
-
-                    ScrollBar.vertical: ScrollBar {}
-
-                    delegate: Rectangle {
-                        required property string author
-                        required property string message
-                        required property string timestamp
-
-                        width: messageList.width
-                        height: messageContent.implicitHeight + 20
-
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredHeight: 200
+                        color: "#181818"
                         radius: 6
+                        clip: true
 
-                        color: author === "You"
-                               ? "#dbeafe"
-                               : "#e5e7eb"
+                        Image {
+                            anchors.fill: parent
+                            anchors.margins: 4
+                            fillMode: Image.PreserveAspectFit
+                            cache: false
+                            source: root.localImageRevision > 0
+                                ? "image://peerstream/local/" + root.localImageRevision
+                                : ""
+                        }
 
-                        ColumnLayout {
-                            id: messageContent
-
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.margins: 10
-
-                            spacing: 4
-
-                            RowLayout {
-                                Layout.fillWidth: true
-
-                                Label {
-                                    text: author
-
-                                    color: "#374151"
-                                    font.bold: true
-                                }
-
-                                Item {
-                                    Layout.fillWidth: true
-                                }
-
-                                Label {
-                                    text: timestamp
-
-                                    color: "#6b7280"
-                                    font.pixelSize: 11
-                                }
-                            }
-
-                            Label {
-                                text: message
-
-                                Layout.fillWidth: true
-
-                                color: "#111827"
-
-                                textFormat: Text.PlainText
-                                wrapMode: Text.WrapAnywhere
-                            }
+                        Label {
+                            anchors.centerIn: parent
+                            text: "No image sent"
+                            color: "#aaaaaa"
+                            visible: root.localImageRevision === 0
                         }
                     }
-                }
 
-                Label {
-                    text: "No messages yet"
+                    Label {
+                        text: "Last received image"
+                        font.bold: true
+                    }
 
-                    visible: messageModel.count === 0
-
-                    Layout.alignment: Qt.AlignHCenter
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-
-                    TextField {
-                        id: messageInput
-
+                    Rectangle {
                         Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredHeight: 200
+                        color: "#181818"
+                        radius: 6
+                        clip: true
 
-                        placeholderText: "Enter a message..."
+                        Image {
+                            anchors.fill: parent
+                            anchors.margins: 4
+                            fillMode: Image.PreserveAspectFit
+                            cache: false
+                            source: root.remoteImageRevision > 0
+                                ? "image://peerstream/remote/" + root.remoteImageRevision
+                                : ""
+                        }
 
-                        enabled: networkManager.connected
-
-                        maximumLength: 4096
-
-                        onAccepted: root.sendCurrentMessage()
+                        Label {
+                            anchors.centerIn: parent
+                            text: "No image received"
+                            color: "#aaaaaa"
+                            visible: root.remoteImageRevision === 0
+                        }
                     }
 
                     Button {
-                        text: "Send"
-
+                        text: "Select & send image"
+                        Layout.fillWidth: true
                         enabled: networkManager.connected
-                                 && messageInput.text.trim().length > 0
+                        onClicked: imageDialog.open()
+                    }
 
-                        onClicked: root.sendCurrentMessage()
+                    Label {
+                        text: root.imageStatus
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        textFormat: Text.PlainText
                     }
                 }
+            }
 
-                Button {
-                    text: "Clear history"
+            GroupBox {
+                title: "Data transmission"
 
-                    Layout.alignment: Qt.AlignRight
+                Layout.preferredWidth: 400
+                Layout.fillWidth: true
+                Layout.fillHeight: true
 
-                    enabled: messageModel.count > 0
+                ColumnLayout {
+                    anchors.fill: parent
 
-                    onClicked: messageModel.clear()
+                    spacing: 8
+
+                    ListView {
+                        id: messageList
+
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+
+                        model: messageModel
+
+                        spacing: 6
+                        clip: true
+
+                        ScrollBar.vertical: ScrollBar {}
+
+                        delegate: Rectangle {
+                            required property string author
+                            required property string message
+                            required property string timestamp
+
+                            width: messageList.width
+                            height: messageContent.implicitHeight + 20
+
+                            radius: 6
+
+                            color: author === "You"
+                                   ? "#dbeafe"
+                                   : "#e5e7eb"
+
+                            ColumnLayout {
+                                id: messageContent
+
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: 10
+
+                                spacing: 4
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+
+                                    Label {
+                                        text: author
+
+                                        color: "#374151"
+                                        font.bold: true
+                                    }
+
+                                    Item {
+                                        Layout.fillWidth: true
+                                    }
+
+                                    Label {
+                                        text: timestamp
+
+                                        color: "#6b7280"
+                                        font.pixelSize: 11
+                                    }
+                                }
+
+                                Label {
+                                    text: message
+
+                                    Layout.fillWidth: true
+
+                                    color: "#111827"
+
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.WrapAnywhere
+                                }
+                            }
+                        }
+                    }
+
+                    Label {
+                        text: "No messages yet"
+
+                        visible: messageModel.count === 0
+
+                        Layout.alignment: Qt.AlignHCenter
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+
+                        TextField {
+                            id: messageInput
+
+                            Layout.fillWidth: true
+
+                            placeholderText: "Enter a message..."
+
+                            enabled: networkManager.connected
+
+                            maximumLength: 4096
+
+                            onAccepted: root.sendCurrentMessage()
+                        }
+
+                        Button {
+                            text: "Send"
+
+                            enabled: networkManager.connected
+                                     && messageInput.text.trim().length > 0
+
+                            onClicked: root.sendCurrentMessage()
+                        }
+                    }
+
+                    Button {
+                        text: "Clear history"
+
+                        Layout.alignment: Qt.AlignRight
+
+                        enabled: messageModel.count > 0
+
+                        onClicked: messageModel.clear()
+                    }
                 }
             }
         }
     }
+
+
+    FileDialog {
+        id: imageDialog
+
+        title: "Select an image"
+
+        fileMode: FileDialog.OpenFile
+
+        nameFilters: [
+            "Image files (*.png *.jpg *.jpeg *.bmp *.webp)",
+            "All files (*)"
+        ]
+
+        onAccepted: {
+            networkManager.sendImage(selectedFile)
+        }
+    }
+
 }

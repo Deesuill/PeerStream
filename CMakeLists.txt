@@ -27,6 +27,13 @@ qt_add_executable(PeerStream
 
     src/network/Protocol.h
     src/network/Protocol.cpp
+
+    src/video/ImageCodec.h
+    src/video/ImageCodec.cpp
+
+    src/video/ImageProvider.h
+    src/video/ImageProvider.cpp
+
 )
 
 qt_add_qml_module(PeerStream

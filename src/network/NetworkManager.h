@@ -48,6 +48,8 @@ class NetworkManager : public QObject
         void imageSent(const QImage &image);
         void imageReceived(const QImage &image);
         void imageError(const QString &error);
+        void imageTransferred(bool outgoing, int width, int height);
+
 
     private slots:
         void onNewConnection();

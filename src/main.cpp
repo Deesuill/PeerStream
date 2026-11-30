@@ -4,6 +4,7 @@
 #include <QObject>
 
 #include "network/NetworkManager.h"
+#include "video/ImageProvider.h"
 
 int main(int argc, char *argv[])
 {
@@ -15,6 +16,20 @@ int main(int argc, char *argv[])
     NetworkManager networkManager;
 
     QQmlApplicationEngine engine;
+
+    auto *imageProvider = new ImageProvider();
+
+    engine.addImageProvider("peerstream", imageProvider);
+
+    QObject::connect(
+        &networkManager,
+        &NetworkManager::imageSent,
+        &engine,
+        [imageProvider](const QImage &image)
+        {
+            imageProvider->setLocalImage(image);
+        }
+    );
 
     engine.rootContext()->setContextProperty(
         "networkManager",
