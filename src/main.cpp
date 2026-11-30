@@ -1,6 +1,9 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+#include <QQmlContext>
 #include <QObject>
+
+#include "network/NetworkManager.h"
 
 int main(int argc, char *argv[])
 {
@@ -9,7 +12,14 @@ int main(int argc, char *argv[])
     app.setApplicationName("PeerStream");
     app.setApplicationVersion("0.1.0");
 
+    NetworkManager networkManager;
+
     QQmlApplicationEngine engine;
+
+    engine.rootContext()->setContextProperty(
+        "networkManager",
+        &networkManager
+    );
 
     QObject::connect(
         &engine,
