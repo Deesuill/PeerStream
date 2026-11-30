@@ -1,9 +1,12 @@
 #include "NetworkManager.h"
 
+#include "../video/ImageCodec.h"
+
 #include <QHostAddress>
 #include <QDebug>
 #include <QtEndian>
 #include <QRandomGenerator>
+#include <QImageReader>
 
 NetworkManager::NetworkManager(QObject *parent) : QObject(parent)
 {
@@ -328,6 +331,28 @@ void NetworkManager::handleMessage(const Protocol::Message &message)
             break;
         }
 
+        case Protocol::MessageType::Image:
+        {
+            QString error;
+
+            const QImage image = ImageCodec::deserialize(message.payload, error);
+
+            if(image.isNull())
+            {
+                releaseSocket();
+                setStatus("Protocol error: " + error);
+                emit imageError(error);
+                return;
+            }
+
+            qInfo() << "[RX][IMAGE]"
+                    << image.width() << "x" << image.height()
+                    << message.payload.size() << "bytes";
+
+            emit imageReceived(image);
+            break;
+        }
+
         default:
         {
             releaseSocket();
@@ -365,6 +390,73 @@ void NetworkManager::pingPeer()
     }
 
     qInfo() << "[TX][PING]";
+}
+
+void NetworkManager::sendImage(const QUrl &fileUrl)
+{
+    if (!connected())
+    {
+        emit imageError("No connected peer");
+        return;
+    }
+
+    if (!fileUrl.isLocalFile())
+    {
+        emit imageError("Invalid local file URL");
+        return;
+    }
+
+    QImageReader reader(fileUrl.toLocalFile());
+
+    reader.setAutoTransform(true);
+
+    const QSize size = reader.size();
+
+    if(!size.isValid() || 
+        size.width() > (ImageCodec::MaxDimension) ||
+        size.height() > (ImageCodec::MaxDimension)) 
+    {
+        emit imageError("Invalid or oversized image");
+        return;
+    }
+
+    const quint64 rawSize = quint64(size.width()) * size.height() * 3 + ImageCodec::MetadataSize;
+
+    if (rawSize > Protocol::MaxPayloadSize)
+    {
+        emit imageError("Image Exceeds maximum payload size");
+        return ;
+    }
+
+    const QImage image = reader.read();
+
+    if (image.isNull())
+    {
+        emit imageError(reader.errorString());
+        return;
+    }
+
+    QString error;
+
+    const QByteArray payload = ImageCodec::serialize(image, error);
+
+    if(payload.isEmpty())
+    {
+        emit imageError(error);
+        return;
+    }
+
+    if (!sendPacket(Protocol::MessageType::Image, payload))
+    {
+        emit imageError("Failed to queue image");
+        return;
+    }
+
+    qInfo() << "[TX][IMAGE]"
+            << image.width() << "x" << image.height()
+            << payload.size() << "bytes";
+
+    emit imageSent(image.convertToFormat(QImage::Format_RGB888));
 }
 
 //

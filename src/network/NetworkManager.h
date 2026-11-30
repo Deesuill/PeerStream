@@ -7,6 +7,8 @@
 #include <QTcpSocket>
 #include <QElapsedTimer>
 #include <QTimer>
+#include <QImage>
+#include <QUrl>
 
 #include "Protocol.h"
 
@@ -32,6 +34,8 @@ class NetworkManager : public QObject
         Q_INVOKABLE void sendMessage(const QString &message);
         Q_INVOKABLE void pingPeer();
 
+        Q_INVOKABLE void sendImage(const QUrl &fileUrl);
+
     signals:
         void stateChanged();
 
@@ -40,6 +44,10 @@ class NetworkManager : public QObject
 
         void pingResult(qint64 miliseconds);
         void pingTimedOut();
+
+        void imageSent(const QImage &image);
+        void imageReceived(const QImage &image);
+        void imageError(const QString &error);
 
     private slots:
         void onNewConnection();
