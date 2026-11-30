@@ -15,11 +15,11 @@ namespace Protocol
             {
                 case MessageType::Text:
                     return size > 0 && size <= MaxTextSize;
-
                 case MessageType::Ping:
                 case MessageType::Pong:
                     return size == 8;
-
+                case MessageType::Image:
+                    return size >= 12 && size <= MaxPayloadSize;
                 default:
                     return false;
             }
