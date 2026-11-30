@@ -44,7 +44,22 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist
-          Copy-Item build/PeerStream.exe dist/
+
+          Write-Host "Searching for executables..."
+
+          Get-ChildItem -Path build -Recurse -Filter *.exe |
+            Select-Object FullName
+
+          $exe = Get-ChildItem -Path build -Recurse -Filter PeerStream.exe -File |
+            Select-Object -First 1
+
+          if (-not $exe) {
+            throw "PeerStream.exe was not found in the build directory"
+          }
+
+          Write-Host "Found executable: $($exe.FullName)"
+
+          Copy-Item -Path $exe.FullName -Destination dist/PeerStream.exe
 
       - name: Deploy Qt dependencies
         shell: pwsh
