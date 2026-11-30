@@ -31,6 +31,16 @@ int main(int argc, char *argv[])
         }
     );
 
+    QObject::connect(
+        &networkManager,
+        &NetworkManager::imageReceived,
+        &engine,
+        [imageProvider](const QImage &image)
+        {
+            imageProvider->setRemoteImage(image);
+        }
+    );
+
     engine.rootContext()->setContextProperty(
         "networkManager",
         &networkManager

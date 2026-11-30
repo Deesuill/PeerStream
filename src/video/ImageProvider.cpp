@@ -1,4 +1,4 @@
-#include "ImageProvide.h"
+#include "ImageProvider.h"
 
 #include <QMutexLocker>
 
@@ -38,9 +38,9 @@ QImage ImageProvider::requestImage(const QString &id, QSize *size, const QSize &
     if (size)
         *size = image.size();
 
-    if (!image.isNull()) && requestedSize.isValid()
+    if (!image.isNull() && requestedSize.isValid())
     {
-        return image.scaled(requstedSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        return image.scaled(requestedSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     }
 
     return image;
