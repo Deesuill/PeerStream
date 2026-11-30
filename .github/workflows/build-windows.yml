@@ -1,0 +1,63 @@
+
+name: Build PeerStream for Windows
+
+on:
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          host: 'windows'
+          target: 'desktop'
+          arch: 'win64_mingw'
+          tools: 'tools_mingw1310'
+          cache: true
+
+      - name: Configure CMake
+        shell: pwsh
+        run: |
+          cmake -S . -B build -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_CXX_COMPILER=g++ `
+            "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR"
+
+      - name: Build PeerStream
+        run: cmake --build build --parallel
+
+      - name: Prepare portable directory
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist
+          Copy-Item build/PeerStream.exe dist/
+
+      - name: Deploy Qt dependencies
+        shell: pwsh
+        run: |
+          windeployqt `
+            --release `
+            --compiler-runtime `
+            --qmldir src/ui `
+            dist/PeerStream.exe
+
+      - name: Upload portable application
+        uses: actions/upload-artifact@v4
+        with:
+          name: PeerStream-Windows-x64
+          path: dist/
+          if-no-files-found: error
