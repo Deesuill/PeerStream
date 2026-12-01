@@ -1,8 +1,8 @@
-
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
+import QtMultimedia
 
 ApplicationWindow {
     id: root
@@ -248,7 +248,7 @@ ApplicationWindow {
             spacing: 12
 
             GroupBox {
-                title: "Image transmission"
+                title: "Multimedia"
 
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -258,80 +258,199 @@ ApplicationWindow {
                     anchors.fill: parent
                     spacing: 8
 
-                    Label {
-                        text: "Last sent image"
-                        font.bold: true
+                    TabBar {
+                        id: multimediaTabs
+                        Layout.fillWidth: true
+
+                        TabButton { text: "Camera" }
+                        TabButton { text: "Images" }
                     }
 
-                    Rectangle {
+                    StackLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        Layout.preferredHeight: 200
-                        color: "#181818"
-                        radius: 6
-                        clip: true
+                        currentIndex: multimediaTabs.currentIndex
 
-                        Image {
-                            anchors.fill: parent
-                            anchors.margins: 4
-                            fillMode: Image.PreserveAspectFit
-                            cache: false
-                            source: root.localImageRevision > 0
-                                ? "image://peerstream/local/" + root.localImageRevision
-                                : ""
+                        // Camera tab
+                        ColumnLayout {
+                            spacing: 8
+
+                            RowLayout {
+                                Layout.fillWidth: true
+
+                                ComboBox {
+                                    id: cameraSelector
+                                    Layout.fillWidth: true
+                                    model: cameraManager.cameras
+                                    enabled: !cameraManager.active
+                                    displayText: count > 0 ? currentText : "No cameras available"
+                                }
+
+                                Button {
+                                    text: "Refresh"
+                                    enabled: !cameraManager.active
+                                    onClicked: cameraManager.refreshCameras()
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                Layout.minimumHeight: 180
+                                color: "#181818"
+                                radius: 6
+                                clip: true
+
+                                VideoOutput {
+                                    id: cameraPreview
+                                    anchors.fill: parent
+                                    anchors.margins: 4
+                                    fillMode: VideoOutput.PreserveAspectFit
+
+                                    Component.onCompleted: cameraManager.setVideoSink(cameraPreview.videoSink)
+                                }
+
+                                Label {
+                                    anchors.centerIn: parent
+                                    text: "Camera stopped"
+                                    color: "#aaaaaa"
+                                    visible: !cameraManager.active
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+
+                                Button {
+                                    text: "Start camera"
+                                    Layout.fillWidth: true
+                                    enabled: !cameraManager.active && cameraSelector.currentIndex >= 0
+                                    onClicked: cameraManager.startCamera(cameraSelector.currentIndex)
+                                }
+
+                                Button {
+                                    text: "Stop camera"
+                                    Layout.fillWidth: true
+                                    enabled: cameraManager.active
+                                    onClicked: cameraManager.stopCamera()
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+
+                                Rectangle {
+                                    width: 10
+                                    height: 10
+                                    radius: 5
+                                    color: cameraManager.active ? "#22c55e" : "#808080"
+                                }
+
+                                Label {
+                                    text: cameraManager.status
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    textFormat: Text.PlainText
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+
+                                Label {
+                                    text: cameraManager.active
+                                        ? "Resolution: " + cameraManager.frameWidth + " × " + cameraManager.frameHeight
+                                        : "Resolution: —"
+                                }
+
+                                Item { Layout.fillWidth: true }
+
+                                Label {
+                                    text: "FPS: " + cameraManager.fps.toFixed(1)
+                                }
+                            }
                         }
 
-                        Label {
-                            anchors.centerIn: parent
-                            text: "No image sent"
-                            color: "#aaaaaa"
-                            visible: root.localImageRevision === 0
+                        // Images tab
+                        ColumnLayout {
+                            spacing: 8
+
+                            Label {
+                                text: "Last sent image"
+                                font.bold: true
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                Layout.preferredHeight: 200
+                                color: "#181818"
+                                radius: 6
+                                clip: true
+
+                                Image {
+                                    anchors.fill: parent
+                                    anchors.margins: 4
+                                    fillMode: Image.PreserveAspectFit
+                                    cache: false
+                                    source: root.localImageRevision > 0
+                                        ? "image://peerstream/local/" + root.localImageRevision
+                                        : ""
+                                }
+
+                                Label {
+                                    anchors.centerIn: parent
+                                    text: "No image sent"
+                                    color: "#aaaaaa"
+                                    visible: root.localImageRevision === 0
+                                }
+                            }
+
+                            Label {
+                                text: "Last received image"
+                                font.bold: true
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                Layout.preferredHeight: 200
+                                color: "#181818"
+                                radius: 6
+                                clip: true
+
+                                Image {
+                                    anchors.fill: parent
+                                    anchors.margins: 4
+                                    fillMode: Image.PreserveAspectFit
+                                    cache: false
+                                    source: root.remoteImageRevision > 0
+                                        ? "image://peerstream/remote/" + root.remoteImageRevision
+                                        : ""
+                                }
+
+                                Label {
+                                    anchors.centerIn: parent
+                                    text: "No image received"
+                                    color: "#aaaaaa"
+                                    visible: root.remoteImageRevision === 0
+                                }
+                            }
+
+                            Button {
+                                text: "Select & send image"
+                                Layout.fillWidth: true
+                                enabled: networkManager.connected
+                                onClicked: imageDialog.open()
+                            }
+
+                            Label {
+                                text: root.imageStatus
+                                Layout.fillWidth: true
+                                wrapMode: Text.WordWrap
+                                textFormat: Text.PlainText
+                            }
                         }
-                    }
-
-                    Label {
-                        text: "Last received image"
-                        font.bold: true
-                    }
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.preferredHeight: 200
-                        color: "#181818"
-                        radius: 6
-                        clip: true
-
-                        Image {
-                            anchors.fill: parent
-                            anchors.margins: 4
-                            fillMode: Image.PreserveAspectFit
-                            cache: false
-                            source: root.remoteImageRevision > 0
-                                ? "image://peerstream/remote/" + root.remoteImageRevision
-                                : ""
-                        }
-
-                        Label {
-                            anchors.centerIn: parent
-                            text: "No image received"
-                            color: "#aaaaaa"
-                            visible: root.remoteImageRevision === 0
-                        }
-                    }
-
-                    Button {
-                        text: "Select & send image"
-                        Layout.fillWidth: true
-                        enabled: networkManager.connected
-                        onClicked: imageDialog.open()
-                    }
-
-                    Label {
-                        text: root.imageStatus
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        textFormat: Text.PlainText
                     }
                 }
             }
