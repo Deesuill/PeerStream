@@ -2,7 +2,7 @@
 
 #include <QObject>
 #include <QString>
-#include <QStrinList>
+#include <QStringList>
 #include <QList>
 #include <QCamera>
 #include <QCameraDevice>

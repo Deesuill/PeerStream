@@ -23,7 +23,7 @@ CameraManager::CameraManager(QObject *parent) : QObject(parent)
 
             if (active)
             {
-                m_fprTimer.start();
+                m_fpsTimer.start();
                 setStatus("Camera active");
             }
             else
@@ -31,21 +31,21 @@ CameraManager::CameraManager(QObject *parent) : QObject(parent)
                 setStatus("Camera stopped");
             }
 
-            emit activeChanged;
+            emit activeChanged();
         }
     );
 
     connect(
         &m_camera,
-        &QCamera::errorOccured,
+        &QCamera::errorOccurred,
         this,
         &CameraManager::onCameraError
     );
 
-    refreshCamera();
+    refreshCameras();
 }
 
-QString CameraManager::cameras() const
+QStringList CameraManager::cameras() const
 {
     return m_cameraNames;
 }
@@ -67,12 +67,12 @@ double CameraManager::fps() const
 
 int CameraManager::frameWidth() const
 {
-    return m_frameWidth = 0;
+    return m_frameWidth;
 }
 
 int CameraManager::frameHeight() const
 {
-    return m_frameHeight = 0;
+    return m_frameHeight;
 }
 
 void CameraManager::refreshCameras()
@@ -113,7 +113,7 @@ void CameraManager::refreshCameras()
     }
     else if (!active())
     {
-        setStatus("%1 camera(s) available").arg(m_devices.size());
+        setStatus(QString("%1 camera(s) available").arg(m_devices.size()));
     }
 
     emit camerasChanged();
@@ -153,11 +153,11 @@ void CameraManager::startCamera(int index)
         
     if (index < 0 || index >= m_devices.size())
     {
-        setStatus("Invalid camera selection")
+        setStatus("Invalid camera selection");
         return;
     }
 
-    if (!m_videSink)
+    if (!m_videoSink)
     {
         setStatus("Video output not initialized");
         return;
@@ -204,8 +204,8 @@ void CameraManager::onFrameChanged(const QVideoFrame &frame)
     
     if (m_frameWidth != frame.width() || m_frameHeight != frame.height())
     {
-        m_frameWidth = frame.width()
-        m_frameHeight = frame.height()
+        m_frameWidth = frame.width();
+        m_frameHeight = frame.height();
         
         resolutionChanged = true;
 
@@ -262,7 +262,7 @@ void CameraManager::setStatus(const QString &status)
     emit statusChanged();
 }
 
-void resetStatistics()
+void CameraManager::resetStatistics()
 {
     m_frameCount = 0;
     m_fps = 0.0;
