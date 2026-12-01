@@ -15,6 +15,7 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS
     Gui
     Quick
     Network
+    Multimedia
 )
 
 qt_standard_project_setup(REQUIRES 6.8)
@@ -33,7 +34,9 @@ qt_add_executable(PeerStream
 
     src/video/ImageProvider.h
     src/video/ImageProvider.cpp
-
+    
+    src/video/CameraManager.h
+    src/video/CameraManager.cpp
 )
 
 qt_add_qml_module(PeerStream
@@ -48,4 +51,5 @@ target_link_libraries(PeerStream PRIVATE
     Qt6::Gui
     Qt6::Quick
     Qt6::Network
+    Qt6::Multimedia
 )
