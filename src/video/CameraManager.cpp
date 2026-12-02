@@ -1,6 +1,7 @@
 #include "CameraManager.h"
 
 #include <QDebug>
+#include <QImage>
 
 CameraManager::CameraManager(QObject *parent) : QObject(parent)
 {
