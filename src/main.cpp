@@ -6,7 +6,7 @@
 #include "network/NetworkManager.h"
 #include "video/ImageProvider.h"
 #include "video/CameraManager.h"
-
+#include "video/StreamManager.h"
 
 int main(int argc, char *argv[])
 {
@@ -17,6 +17,7 @@ int main(int argc, char *argv[])
 
     NetworkManager networkManager;
     CameraManager cameraManager;
+    StreamManager streamManager(&cameraManager, &networkManager);
 
     QQmlApplicationEngine engine;
 
@@ -52,6 +53,11 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(
         "cameraManager",
         &cameraManager
+    );
+
+    engine.rootContext()->setContextProperty(
+        "streamManager",
+        &streamManager
     );
 
     QObject::connect(

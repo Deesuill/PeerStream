@@ -78,6 +78,10 @@ ApplicationWindow {
                 + width + " × " + height + " — RGB24"
         }
 
+        function onRemoteStreamStarted() {
+            multimediaTabs.currentIndex = 2
+        }
+
         function onImageError(error) {
             root.imageStatus = "Error: " + error
         }
@@ -264,6 +268,7 @@ ApplicationWindow {
 
                         TabButton { text: "Camera" }
                         TabButton { text: "Images" }
+                        TabButton { text: "Live stream" }
                     }
 
                     StackLayout {
@@ -449,6 +454,173 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 wrapMode: Text.WordWrap
                                 textFormat: Text.PlainText
+                            }
+
+                        }
+
+                        // Live stream tab
+                        ColumnLayout {
+                            spacing: 8
+
+                            Label {
+                                text: "Remote live video"
+                                font.bold: true
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                Layout.minimumHeight: 180
+                                color: "#181818"
+                                radius: 6
+                                clip: true
+
+                                VideoOutput {
+                                    id: remoteVideoOutput
+                                    anchors.fill: parent
+                                    anchors.margins: 4
+                                    fillMode: VideoOutput.PreserveAspectFit
+
+                                    Component.onCompleted: streamManager.setRemoteVideoSink(remoteVideoOutput.videoSink)
+                                }
+
+                                Label {
+                                    anchors.centerIn: parent
+                                    text: streamManager.streaming
+                                        ? "Transmitting local camera"
+                                        : "Waiting for remote stream"
+                                    color: "#aaaaaa"
+                                    visible: !streamManager.receiving
+                                }
+
+                                Rectangle {
+                                    anchors.top: parent.top
+                                    anchors.left: parent.left
+                                    anchors.margins: 10
+                                    width: liveLabel.implicitWidth + 16
+                                    height: liveLabel.implicitHeight + 8
+                                    radius: 4
+                                    color: "#cc111111"
+                                    visible: streamManager.receiving
+
+                                    Label {
+                                        id: liveLabel
+                                        anchors.centerIn: parent
+                                        text: "● LIVE"
+                                        color: "#ef4444"
+                                        font.bold: true
+                                    }
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+
+                                    Label { text: "Target resolution" }
+
+                                    ComboBox {
+                                        id: resolutionSelector
+                                        Layout.fillWidth: true
+                                        model: ["320 x 240", "640 x 480", "1280 x 720", "1920 x 1080"]
+                                        enabled: !streamManager.streaming
+                                    }
+                                }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+
+                                    Label { text: "Target FPS" }
+
+                                    ComboBox {
+                                        id: fpsSelector
+                                        Layout.fillWidth: true
+                                        model: ["5", "10", "15", "20", "30"]
+                                        currentIndex: 2
+                                        enabled: !streamManager.streaming
+                                    }
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+
+                                Button {
+                                    text: "Start streaming"
+                                    Layout.fillWidth: true
+                                    enabled: streamManager.canStart
+
+                                    onClicked: {
+                                        const dimensions = resolutionSelector.currentText.split(" x ")
+                                        streamManager.configureStream(
+                                            Number(dimensions[0]),
+                                            Number(dimensions[1]),
+                                            Number(fpsSelector.currentText)
+                                        )
+                                        streamManager.startStreaming()
+                                    }
+                                }
+
+                                Button {
+                                    text: "Stop streaming"
+                                    Layout.fillWidth: true
+                                    enabled: streamManager.streaming
+                                    onClicked: streamManager.stopStreaming()
+                                }
+                            }
+
+                            Label {
+                                text: "Start the camera first"
+                                visible: !cameraManager.active && !streamManager.receiving
+                                color: "#808080"
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+
+                                Rectangle {
+                                    width: 10
+                                    height: 10
+                                    radius: 5
+                                    color: streamManager.streaming || streamManager.receiving
+                                        ? "#22c55e" : "#808080"
+                                }
+
+                                Label {
+                                    text: streamManager.status
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    textFormat: Text.PlainText
+                                }
+                            }
+
+                            GroupBox {
+                                title: "Stream statistics"
+                                Layout.fillWidth: true
+
+                                GridLayout {
+                                    anchors.fill: parent
+                                    columns: 2
+                                    columnSpacing: 16
+                                    rowSpacing: 6
+
+                                    Label { text: "Send FPS" }
+                                    Label { text: streamManager.sendFps.toFixed(1) }
+
+                                    Label { text: "Receive FPS" }
+                                    Label { text: streamManager.receiveFps.toFixed(1) }
+
+                                    Label { text: "Upload" }
+                                    Label { text: streamManager.sendMbps.toFixed(2) + " Mbps" }
+
+                                    Label { text: "Download" }
+                                    Label { text: streamManager.receiveMbps.toFixed(2) + " Mbps" }
+
+                                    Label { text: "Dropped frames" }
+                                    Label { text: streamManager.droppedFrames }
+                                }
                             }
                         }
                     }
