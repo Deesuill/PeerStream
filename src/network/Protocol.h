@@ -19,7 +19,7 @@ namespace Protocol
         Pong        = 0x03,
 
         Image       = 0x10,
-        VIdeoFrame  = 0x11,
+        VideoFrame  = 0x11,
         StreamInfo  = 0x12,
         StartStream = 0x13,
         StopStream  = 0x14

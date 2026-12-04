@@ -27,6 +27,11 @@ class NetworkManager : public QObject
         bool connected() const;
         bool busy() const;
 
+        bool canSendVideoFrame() const;
+        bool sendVideoFrame(const QImage &image);
+        bool sendStreamStart();
+        bool sendStreamStop();
+
         Q_INVOKABLE void startListening(int port);
         Q_INVOKABLE void connectToPeer(const QString &host, int port);
         Q_INVOKABLE void disconnectPeer();
@@ -49,6 +54,10 @@ class NetworkManager : public QObject
         void imageReceived(const QImage &image);
         void imageError(const QString &error);
         void imageTransferred(bool outgoing, int width, int height);
+
+        void videoFrameReceived(const QImage &image);
+        void remoteStreamStarted(); 
+        void remoteStreamStopped(); 
 
 
     private slots:

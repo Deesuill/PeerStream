@@ -20,6 +20,11 @@ namespace Protocol
                     return size == 8;
                 case MessageType::Image:
                     return size >= 12 && size <= MaxPayloadSize;
+                case MessageType::VideoFrame:
+                    return size >= 12 && size <= MaxPayloadSize;
+                case MessageType::StartStream:
+                case MessageType::StopStream:
+                    return size = 0;
                 default:
                     return false;
             }

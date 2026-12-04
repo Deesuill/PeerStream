@@ -355,6 +355,38 @@ void NetworkManager::handleMessage(const Protocol::Message &message)
             break;
         }
 
+        case Protocol::MessageType::VideoFrame:
+        {
+            QString error;
+
+            const QImage image = ImageCodec::deserialize(message.payload, error);
+
+            if (image.isNull())
+            {
+                releaseSocket();
+                setStatus("Protocol erorr: " + error);
+                return;
+            }
+
+            emit videoFrameReceived(image);
+
+            break;
+        }
+
+        case Protocol::MessageType::StartStream:
+        {
+            qInfo() << "[RX][START_STREAM]";
+            emit remoteStreamStarted();
+            break;
+        }
+
+        case Protocol::MessageType::StopStream:
+        {
+            qInfo() << "[RX][STOP_STREAM]";
+            emit remoteStreamStopped();
+            break;
+        }
+
         default:
         {
             releaseSocket();
@@ -463,4 +495,36 @@ void NetworkManager::sendImage(const QUrl &fileUrl)
     emit imageTransferred(true, image.width(), image.height());
 }
 
+// Video
+bool NetworkManager::canSendVideoFrame() const
+{
+    return connected() && m_socket->bytesToWrite() == 0;
+}
+
+bool NetworkManager::sendVideoFrame(const QImage &image)
+{
+    if (!canSendVideoFrame())
+        return false;
+
+    QString error;
+
+    const QByteArray payload = ImageCodec::serialize(image, error);
+
+    if (payload.isEmpty())
+    {
+        qWarning() << "[VIDEO]" << error;
+        return false;
+    }
+
+    return sendPacket(Protocol::MessageType::VideoFrame, payload);
+}
+
+bool NetworkManager::sendStreamStart()
+{
+    return sendPacket(Protocol::MessageType::StartStream, QByteArray());
+}
+bool NetworkManager::sendStreamStop()
+{
+    return sendPacket(Protocol::MessageType::StopStream, QByteArray());
+}
 //
