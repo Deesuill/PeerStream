@@ -37,6 +37,9 @@ qt_add_executable(PeerStream
     
     src/video/CameraManager.h
     src/video/CameraManager.cpp
+
+    src/video/StreamManager.h
+    src/video/StreamManager.cpp
 )
 
 qt_add_qml_module(PeerStream
