@@ -71,3 +71,22 @@ target_link_libraries(PeerStream PRIVATE
     Qt6::Network
     Qt6::Multimedia
 )
+
+if(ANDROID)
+    set_target_properties(PeerStream PROPERTIES
+        QT_ANDROID_PACKAGE_NAME
+            "com.peerstream.app"
+
+        QT_ANDROID_MIN_SDK_VERSION
+            28
+
+        QT_ANDROID_TARGET_SDK_VERSION
+            35
+
+        QT_ANDROID_VERSION_CODE
+            1
+
+        QT_ANDROID_VERSION_NAME
+            "0.1.0"
+    )
+endif()

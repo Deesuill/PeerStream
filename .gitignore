@@ -1,6 +1,8 @@
 # Build artifacts
 build/
 build-*/
+build-android/
+build-release/
 out/
 CMakeFiles/
 CMakeCache.txt
