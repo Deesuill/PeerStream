@@ -152,7 +152,7 @@ GroupBox {
             }
 
             Label {
-                text: "PSVP v1"
+                text: "PSVP v2"
 
                 color: "#808080"
                 font.pixelSize: 12

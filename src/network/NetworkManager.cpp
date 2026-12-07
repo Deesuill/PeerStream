@@ -7,6 +7,7 @@
 #include <QtEndian>
 #include <QRandomGenerator>
 #include <QImageReader>
+#include <cstring>
 
 NetworkManager::NetworkManager(QObject *parent) : QObject(parent)
 {
@@ -357,18 +358,23 @@ void NetworkManager::handleMessage(const Protocol::Message &message)
 
         case Protocol::MessageType::VideoFrame:
         {
+            const quint64 sequence = qFromBigEndian<quint64>(message.payload.constData());
+            const qint64 timestamp = qFromBigEndian<qint64>(message.payload.constData() + 8);
+
+            const QByteArray imagePayload = message.payload.mid(Protocol::VideoMetadataSize);
+
             QString error;
 
-            const QImage image = ImageCodec::deserialize(message.payload, error);
+            const QImage image = ImageCodec::deserialize(imagePayload, error);
 
             if (image.isNull())
             {
                 releaseSocket();
-                setStatus("Protocol erorr: " + error);
+                setStatus("Protocol error: " + error);
                 return;
             }
 
-            emit videoFrameReceived(image);
+            emit videoFrameReceived(image, sequence, timestamp);
 
             break;
         }
@@ -501,20 +507,25 @@ bool NetworkManager::canSendVideoFrame() const
     return connected() && m_socket->bytesToWrite() == 0;
 }
 
-bool NetworkManager::sendVideoFrame(const QImage &image)
+bool NetworkManager::sendVideoPayload(const QByteArray &imagePayload, quint64 sequence, qint64 timestamp)
 {
     if (!canSendVideoFrame())
         return false;
 
-    QString error;
-
-    const QByteArray payload = ImageCodec::serialize(image, error);
-
-    if (payload.isEmpty())
+    if (imagePayload.size() < 12 || imagePayload.size() > Protocol::MaxPayloadSize - Protocol::VideoMetadataSize)
     {
-        qWarning() << "[VIDEO]" << error;
         return false;
     }
+
+    QByteArray payload;
+
+    payload.resize(Protocol::VideoMetadataSize + imagePayload.size());
+
+    qToBigEndian<quint64>(sequence, payload.data());
+
+    qToBigEndian<qint64>(timestamp, payload.data()+8);
+
+    std::memcpy(payload.data() + Protocol::VideoMetadataSize, imagePayload.constData(), imagePayload.size());
 
     return sendPacket(Protocol::MessageType::VideoFrame, payload);
 }

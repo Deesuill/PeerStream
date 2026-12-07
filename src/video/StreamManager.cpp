@@ -6,6 +6,8 @@
 #include "../network/NetworkManager.h"
 #include "../network/Protocol.h"
 
+#include <QDateTime>
+#include <QMetaType>
 #include <QDebug>
 
 StreamManager::StreamManager(CameraManager *camera, NetworkManager *network, QObject *parent) : QObject(parent),m_camera(camera),m_network(network)
@@ -22,6 +24,28 @@ StreamManager::StreamManager(CameraManager *camera, NetworkManager *network, QOb
 
     m_statisticsClock.start();
     m_statisticsTimer.start();
+
+    qRegisterMetaType<QVideoFrame>();
+
+    m_processor = new FrameProcessor();
+
+    m_processor->moveToThread(&m_processingThread);
+
+    connect(&m_processingThread, &QThread::finished, m_processor, &QObject::deleteLater);
+    connect(this, &StreamManager::processFrameRequested, m_processor, &FrameProcessor::processFrame, Qt::QueuedConnection);
+    connect(m_processor, &FrameProcessor::frameProcessed, this, &StreamManager::onFrameProcessed, Qt::QueuedConnection);
+    connect(m_processor, &FrameProcessor::processingFailed, this, &StreamManager::onProcessingFailed, Qt::QueuedConnection);
+
+    m_processingThread.setObjectName("VideoProcessingThread");
+
+    m_processingThread.start();
+}
+
+StreamManager::~StreamManager()
+{
+    m_processingThread.quit();
+
+    m_processingThread.wait();
 }
 
 bool StreamManager::streaming() const
@@ -84,7 +108,33 @@ int StreamManager::droppedFrames() const
     return m_droppedFrames;
 }
 
+int StreamManager::processingDrops() const
+{
+    return m_processingDrops;
+}
 
+int StreamManager::networkDrops() const
+{
+    return m_networkDrops;
+}
+
+double StreamManager::processingMs() const
+{
+    return m_processingMs;
+}
+
+quint64 StreamManager::missingFrames() const
+{
+    return m_missingFrames;
+}
+
+qint64 StreamManager::lastFrameTimestamp() const
+{
+    return m_lastFrameTimestamp;
+}
+
+
+//
 void StreamManager::configureStream(int width, int height, int fps)
 {
     if (m_streaming)
@@ -111,6 +161,11 @@ void StreamManager::startStreaming()
     if (!canStart())
         return;
 
+    ++m_generation;
+
+    m_nextSequence = 0;
+    m_nextFrameDeadlineNs = 0;
+
     resetStatistics();
 
     m_frameTimer.invalidate();
@@ -135,6 +190,8 @@ void StreamManager::stopStreaming()
 
     m_streaming = false;
 
+    ++m_generation;
+
     m_frameTimer.invalidate();
 
     if (m_network->connected() && !m_network->sendStreamStop())
@@ -152,51 +209,48 @@ void StreamManager::stopStreaming()
 void StreamManager::onCapturedFrame(const QVideoFrame &frame)
 {
     if (!m_streaming || !m_network->connected() || !frame.isValid())
+    {
+        return;
+    }
+
+    const qint64 intervalNs = 1000000000LL / m_targetFps;
+
+    if (!m_frameTimer.isValid())
+    {
+        m_frameTimer.start();
+        m_nextFrameDeadlineNs = 0;
+    }
+
+    const qint64 now = m_frameTimer.nsecsElapsed();
+
+    if (now < m_nextFrameDeadlineNs)
         return;
 
-    const qint64 interval = (1000000000LL + m_targetFps - 1) / m_targetFps;
+    const qint64 missedIntervals = (now - m_nextFrameDeadlineNs) / intervalNs;
 
-    if (m_frameTimer.isValid() && m_frameTimer.nsecsElapsed() < interval)
+    m_nextFrameDeadlineNs += (missedIntervals + 1) * intervalNs;
+
+    const quint64 sequence = m_nextSequence++;
+
+    if (m_processingBusy)
+    {
+        ++m_processingDrops;
+        ++m_droppedFrames;
         return;
-
-    m_frameTimer.start();
+    }
 
     if (!m_network->canSendVideoFrame())
     {
+        ++m_networkDrops;
         ++m_droppedFrames;
         return;
     }
 
-    QImage image = frame.toImage();
+    m_processingBusy = true;
 
-    if (image.isNull())
-    {
-        ++m_droppedFrames;
-        return;
-    }
+    const qint64 timestamp = QDateTime::currentMSecsSinceEpoch();
 
-    if (image.width() > m_targetSize.width() || image.height() > m_targetSize.height())
-    {
-        image = image.scaled(m_targetSize, Qt::KeepAspectRatio, Qt::FastTransformation);
-    }
-
-    image = image.convertToFormat(QImage::Format_RGB888);
-
-    if (image.isNull())
-    {
-        ++m_droppedFrames;
-        return;
-    }
-
-    if (!m_network->sendVideoFrame(image))
-    {
-        ++m_droppedFrames;
-        return;
-    }
-
-    ++m_sentFrames;
-
-    m_sentFrames += qint64(image.width()) * image.height() * 3 + ImageCodec::MetadataSize + Protocol::HeaderSize;
+    emit processFrameRequested(frame, m_targetSize, m_generation, sequence, timestamp);
 }
 
 void StreamManager::setRemoteVideoSink(QVideoSink *sink)
@@ -204,23 +258,34 @@ void StreamManager::setRemoteVideoSink(QVideoSink *sink)
     m_remoteSink = sink;
 }
 
-void StreamManager::onReceivedFrame(const QImage &image)
+void StreamManager::onReceivedFrame(const QImage &image, quint64 sequence, qint64 timestamp)
 {
     if (!m_receiving || image.isNull())
         return;
+
+    if (sequence < m_expectedSequence)
+        return;
+
+    if (sequence > m_expectedSequence)
+    {
+        m_missingFrames += sequence - m_expectedSequence;
+    }
+
+    m_expectedSequence = sequence + 1;
+
+    m_lastFrameTimestamp = timestamp;
 
     if (m_remoteSink)
     {
         const QVideoFrame frame(image);
 
         if (frame.isValid())
-        {
             m_remoteSink->setVideoFrame(frame);
-        }
     }
-        ++m_receivedFrames;
 
-        m_receivedBytes += qint64(image.width()) * image.height() + 3 + ImageCodec::MetadataSize + Protocol::HeaderSize;
+    ++m_receivedFrames;
+
+    m_receivedBytes += qint64(image.width()) * image.height() * 3 + ImageCodec::MetadataSize + Protocol::VideoMetadataSize + Protocol::HeaderSize;
 }
 
 void StreamManager::onRemoteStreamStarted()
@@ -265,6 +330,7 @@ void StreamManager::onNetworkStateChanged()
     {
         m_streaming = false;
         m_receiving = false;
+        ++m_generation;
 
         m_frameTimer.invalidate();
 
@@ -312,6 +378,11 @@ void StreamManager::updateStatistics()
     m_sentBytes = 0;
     m_receivedBytes = 0;
 
+    m_processingMs = m_processedFrames > 0 ? m_totalProcessingUs / (1000.0 * m_processedFrames) : 0.0;
+
+    m_totalProcessingUs = 0;
+    m_processedFrames = 0;
+
     emit statisticsChanged();
 }
 
@@ -333,6 +404,19 @@ void StreamManager::resetStatistics()
 
     m_statisticsClock.restart();
 
+    m_processingDrops = 0;
+    m_networkDrops = 0;
+
+    m_expectedSequence = 0;
+    m_missingFrames = 0;
+
+    m_lastFrameTimestamp = 0;
+
+    m_totalProcessingUs = 0;
+    m_processedFrames = 0;
+
+    m_processingMs = 0.0;
+
     emit statisticsChanged();
 }
 
@@ -342,5 +426,46 @@ void StreamManager::setStatus(const QString &status)
 
     emit stateChanged();
 }
+
+void StreamManager::onFrameProcessed(QByteArray payload, quint64 generation, quint64 sequence, qint64 timestamp, qint64 processingTimeUs)
+{
+    m_processingBusy = false;
+
+    if (generation != m_generation || !m_streaming || !m_network->connected())
+    {
+        return;
+    }
+
+    m_totalProcessingUs += processingTimeUs;
+    ++m_processedFrames;
+
+    if (!m_network->sendVideoPayload(payload, sequence, timestamp))
+    {
+        ++m_networkDrops;
+        ++m_droppedFrames;
+        return;
+    }
+
+    ++m_sentFrames;
+
+    m_sentBytes += payload.size() + Protocol::VideoMetadataSize + Protocol::HeaderSize;
+}
+
+void StreamManager::onProcessingFailed(quint64 generation, QString error)
+{
+    m_processingBusy = false;
+
+    if (generation != m_generation || !m_streaming)
+    {
+        return;
+    }
+
+    ++m_processingDrops;
+    ++m_droppedFrames;
+
+    qWarning() << "[FrameProcessor]"
+               << error;
+}
+
 
 //

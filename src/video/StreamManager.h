@@ -9,6 +9,9 @@
 #include <QElapsedTimer>
 #include <QVideoFrame>
 #include <QVideoSink>
+#include <QThread>
+
+#include "FrameProcessor.h"
 
 class CameraManager;
 class NetworkManager;
@@ -29,6 +32,12 @@ class StreamManager : public QObject
     Q_PROPERTY(double sendMbps READ sendMbps NOTIFY statisticsChanged)
     Q_PROPERTY(double receiveMbps READ receiveMbps NOTIFY statisticsChanged)
     Q_PROPERTY(int droppedFrames READ droppedFrames NOTIFY statisticsChanged)
+
+    Q_PROPERTY(int processingDrops READ processingDrops NOTIFY statisticsChanged)
+    Q_PROPERTY(int networkDrops READ networkDrops NOTIFY statisticsChanged)
+    Q_PROPERTY(double processingMs READ processingMs NOTIFY statisticsChanged)
+    Q_PROPERTY(quint64 missingFrames READ missingFrames NOTIFY statisticsChanged)
+    Q_PROPERTY(qint64 lastFrameTimestamp READ lastFrameTimestamp NOTIFY statisticsChanged)
 
     public:
         explicit StreamManager(CameraManager *camera, NetworkManager *network, QObject *parent = nullptr);
@@ -51,14 +60,25 @@ class StreamManager : public QObject
         Q_INVOKABLE void configureStream(int width, int height, int fps);
         Q_INVOKABLE void setRemoteVideoSink(QVideoSink *sink);
 
+        ~StreamManager() override;
+
+        int processingDrops() const;
+        int networkDrops() const;
+
+        double processingMs() const;
+        quint64 missingFrames() const;
+        qint64 lastFrameTimestamp() const;
+
     signals:
         void stateChanged();
         void settingsChanged();
         void statisticsChanged();
 
+        void processFrameRequested(QVideoFrame frame, QSize targetSize, quint64 generation, quint64 sequence, qint64 timestamp);
+
     private slots:
         void onCapturedFrame(const QVideoFrame &frame);
-        void onReceivedFrame(const QImage &image);
+        void onReceivedFrame(const QImage &image, quint64 sequence, qint64 timestamp);
 
         void onRemoteStreamStarted();
         void onRemoteStreamStopped();
@@ -67,6 +87,9 @@ class StreamManager : public QObject
         void onCameraStateChanged();
         
         void updateStatistics();
+
+        void onFrameProcessed(QByteArray payload, quint64 generation, quint64 sequence, qint64 timestamp, qint64 processingTimeUs);
+        void onProcessingFailed(quint64 generation, QString error);
 
     private:
         CameraManager *m_camera;
@@ -103,4 +126,28 @@ class StreamManager : public QObject
 
         void setStatus(const QString &status);
         void resetStatistics();
+
+        //
+        QThread m_processingThread;
+        FrameProcessor *m_processor = nullptr;
+
+        bool m_processingBusy = false;
+
+        quint64 m_generation = 0;
+        quint64 m_nextSequence = 0;
+
+        quint64 m_expectedSequence = 0;
+        quint64 m_missingFrames = 0;
+
+        qint64 m_lastFrameTimestamp = 0;
+        
+        int m_processingDrops = 0;
+        int m_networkDrops = 0;
+
+        qint64 m_totalProcessingUs = 0;
+        int m_processedFrames = 0;
+
+        double m_processingMs = 0.0;
+
+        qint64 m_nextFrameDeadlineNs = 0;
 };

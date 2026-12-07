@@ -19,8 +19,9 @@ namespace Protocol
                 case MessageType::Pong:
                     return size == 8;
                 case MessageType::Image:
-                case MessageType::VideoFrame:
                     return size >= 12 && size <= MaxPayloadSize;
+                case MessageType::VideoFrame:
+                    return size >= VideoMetadataSize + 12 && size <= MaxPayloadSize;
                 case MessageType::StartStream:
                 case MessageType::StopStream:
                     return size == 0;

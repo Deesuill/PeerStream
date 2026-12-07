@@ -28,7 +28,8 @@ class NetworkManager : public QObject
         bool busy() const;
 
         bool canSendVideoFrame() const;
-        bool sendVideoFrame(const QImage &image);
+        // bool sendVideoFrame(const QImage &image);
+        bool sendVideoPayload(const QByteArray &imagePayload, quint64 sequence, qint64 timestamp);
         bool sendStreamStart();
         bool sendStreamStop();
 
@@ -55,7 +56,8 @@ class NetworkManager : public QObject
         void imageError(const QString &error);
         void imageTransferred(bool outgoing, int width, int height);
 
-        void videoFrameReceived(const QImage &image);
+        // void videoFrameReceived(const QImage &image);
+        void videoFrameReceived(const QImage &image, quint64 sequence, qint64 timestamp);
         void remoteStreamStarted(); 
         void remoteStreamStopped(); 
 

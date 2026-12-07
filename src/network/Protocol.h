@@ -7,8 +7,9 @@
 namespace Protocol
 {
     inline constexpr quint32 Magic = 0x50535650;
-    inline constexpr quint8 Version = 1;
+    inline constexpr quint8 Version = 2;
     inline constexpr qsizetype HeaderSize = 10;
+    inline constexpr qsizetype VideoMetadataSize = 16;
     inline constexpr quint32 MaxPayloadSize = 8 * 1024 * 1024;
     inline constexpr quint32 MaxTextSize = 64 * 1024;
 
