@@ -47,6 +47,18 @@ qt_add_qml_module(PeerStream
     VERSION 1.0
     QML_FILES
         src/ui/Main.qml
+
+        src/ui/ConnectionPanel.qml
+        src/ui/MultimediaPanel.qml
+
+        src/ui/CameraPanel.qml
+        src/ui/ImagePanel.qml
+
+        src/ui/StreamPanel.qml
+        src/ui/StreamStatistics.qml
+        
+        src/ui/ChatPanel.qml
+        src/ui/ChatMessage.qml
 )
 
 target_link_libraries(PeerStream PRIVATE
