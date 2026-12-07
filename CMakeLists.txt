@@ -40,6 +40,9 @@ qt_add_executable(PeerStream
 
     src/video/StreamManager.h
     src/video/StreamManager.cpp
+
+    src/video/FrameProcessor.h
+    src/video/FrameProcessor.cpp
 )
 
 qt_add_qml_module(PeerStream
