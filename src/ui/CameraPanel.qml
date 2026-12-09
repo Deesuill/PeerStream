@@ -4,143 +4,183 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtMultimedia
 
-ColumnLayout {
+ScrollView {
     id: root
 
     required property QtObject camera
 
-    spacing: 8
+    property bool compactLayout: false
+    property int touchTargetSize: 32
 
-    RowLayout {
-        Layout.fillWidth: true
+    clip: true
+    contentWidth: availableWidth
 
-        ComboBox {
-            id: cameraSelector
+    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
 
-            Layout.fillWidth: true
+    ColumnLayout {
+        width: root.availableWidth
+        height: Math.max(root.availableHeight, implicitHeight)
 
-            model: root.camera.cameras
-
-            enabled: !root.camera.active
-
-            displayText: count > 0
-                         ? currentText
-                         : "No cameras available"
-        }
+        spacing: 8
 
         Button {
-            text: "Refresh"
+            text: root.camera.permissionPending
+                  ? "Requesting camera permission..."
+                  : "Grant camera permission"
 
-            enabled: !root.camera.active
+            Layout.fillWidth: true
+            Layout.minimumHeight: root.touchTargetSize
 
-            onClicked: root.camera.refreshCameras()
-        }
-    }
+            visible: !root.camera.cameraPermissionGranted
 
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        Layout.minimumHeight: 180
+            enabled: !root.camera.permissionPending
 
-        color: "#181818"
-        radius: 6
-
-        clip: true
-
-        VideoOutput {
-            id: cameraPreview
-
-            anchors.fill: parent
-            anchors.margins: 4
-
-            fillMode: VideoOutput.PreserveAspectFit
-
-            Component.onCompleted: {
-                root.camera.setVideoSink(
-                    cameraPreview.videoSink
-                )
+            onClicked: {
+                root.camera.requestCameraPermission()
             }
         }
 
-        Label {
-            anchors.centerIn: parent
-
-            text: "Camera stopped"
-
-            color: "#aaaaaa"
-
-            visible: !root.camera.active
-        }
-    }
-
-    RowLayout {
-        Layout.fillWidth: true
-
-        Button {
-            text: "Start camera"
-
+        RowLayout {
             Layout.fillWidth: true
 
-            enabled: !root.camera.active
-                     && cameraSelector.currentIndex >= 0
+            ComboBox {
+                id: cameraSelector
 
-            onClicked: root.camera.startCamera(
-                cameraSelector.currentIndex
-            )
+                Layout.fillWidth: true
+                Layout.minimumHeight: root.touchTargetSize
+
+                model: root.camera.cameras
+
+                enabled: root.camera.cameraPermissionGranted
+                         && !root.camera.active
+
+                displayText: count > 0
+                             ? currentText
+                             : "No cameras available"
+            }
+
+            Button {
+                text: "Refresh"
+
+                Layout.minimumHeight: root.touchTargetSize
+
+                enabled: root.camera.cameraPermissionGranted
+                         && !root.camera.active
+
+                onClicked: root.camera.refreshCameras()
+            }
         }
-
-        Button {
-            text: "Stop camera"
-
-            Layout.fillWidth: true
-
-            enabled: root.camera.active
-
-            onClicked: root.camera.stopCamera()
-        }
-    }
-
-    RowLayout {
-        Layout.fillWidth: true
 
         Rectangle {
-            width: 10
-            height: 10
-            radius: 5
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumHeight: root.compactLayout ? 220 : 180
 
-            color: root.camera.active
-                   ? "#22c55e"
-                   : "#808080"
+            color: "#181818"
+            radius: 6
+
+            clip: true
+
+            VideoOutput {
+                id: cameraPreview
+
+                anchors.fill: parent
+                anchors.margins: 4
+
+                fillMode: VideoOutput.PreserveAspectFit
+
+                Component.onCompleted: {
+                    root.camera.setVideoSink(
+                        cameraPreview.videoSink
+                    )
+                }
+            }
+
+            Label {
+                anchors.centerIn: parent
+
+                text: root.camera.cameraPermissionGranted
+                      ? "Camera stopped"
+                      : "Camera permission required"
+
+                color: "#aaaaaa"
+
+                visible: !root.camera.active
+            }
         }
 
-        Label {
-            text: root.camera.status
-
+        RowLayout {
             Layout.fillWidth: true
 
-            wrapMode: Text.WordWrap
-            textFormat: Text.PlainText
+            Button {
+                text: "Start camera"
+
+                Layout.fillWidth: true
+                Layout.minimumHeight: root.touchTargetSize
+
+                enabled: root.camera.cameraPermissionGranted
+                         && !root.camera.active
+                         && cameraSelector.currentIndex >= 0
+
+                onClicked: root.camera.startCamera(
+                    cameraSelector.currentIndex
+                )
+            }
+
+            Button {
+                text: "Stop camera"
+
+                Layout.fillWidth: true
+                Layout.minimumHeight: root.touchTargetSize
+
+                enabled: root.camera.active
+
+                onClicked: root.camera.stopCamera()
+            }
         }
-    }
 
-    RowLayout {
-        Layout.fillWidth: true
-
-        Label {
-            text: root.camera.active
-                  ? "Resolution: "
-                    + root.camera.frameWidth
-                    + " × "
-                    + root.camera.frameHeight
-                  : "Resolution: —"
-        }
-
-        Item {
+        RowLayout {
             Layout.fillWidth: true
+
+            Rectangle {
+                Layout.preferredWidth: 10
+                Layout.preferredHeight: 10
+                radius: 5
+
+                color: root.camera.active
+                       ? "#22c55e"
+                       : "#808080"
+            }
+
+            Label {
+                text: root.camera.status
+
+                Layout.fillWidth: true
+
+                wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
+            }
         }
 
-        Label {
-            text: "FPS: " + root.camera.fps.toFixed(1)
+        RowLayout {
+            Layout.fillWidth: true
+
+            Label {
+                text: root.camera.active
+                      ? "Resolution: "
+                        + root.camera.frameWidth
+                        + " × "
+                        + root.camera.frameHeight
+                      : "Resolution: —"
+            }
+
+            Item {
+                Layout.fillWidth: true
+            }
+
+            Label {
+                text: "FPS: " + root.camera.fps.toFixed(1)
+            }
         }
     }
 }

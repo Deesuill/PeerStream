@@ -8,6 +8,8 @@ GroupBox {
 
     required property QtObject network
 
+    property bool compactLayout: false
+    property int touchTargetSize: 32
     property string latencyText: "-"
 
     title: "Connection"
@@ -41,9 +43,12 @@ GroupBox {
                 id: hostInput
 
                 Layout.fillWidth: true
+                Layout.minimumHeight: root.touchTargetSize
 
                 text: "127.0.0.1"
                 placeholderText: "Peer IP address"
+
+                inputMethodHints: Qt.ImhUrlCharactersOnly
 
                 enabled: !root.network.busy
             }
@@ -51,10 +56,14 @@ GroupBox {
             TextField {
                 id: portInput
 
-                Layout.preferredWidth: 100
+                Layout.preferredWidth: root.compactLayout ? 88 : 100
+                Layout.minimumHeight: root.touchTargetSize
 
                 text: "5000"
                 placeholderText: "Port"
+
+                horizontalAlignment: Text.AlignHCenter
+                inputMethodHints: Qt.ImhDigitsOnly
 
                 validator: IntValidator {
                     bottom: 1
@@ -65,13 +74,18 @@ GroupBox {
             }
         }
 
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
+
+            columns: root.compactLayout && width < 330 ? 2 : 3
+            columnSpacing: root.compactLayout ? 6 : 10
+            rowSpacing: 6
 
             Button {
                 text: "Listen"
 
                 Layout.fillWidth: true
+                Layout.minimumHeight: root.touchTargetSize
 
                 enabled: !root.network.busy
                          && portInput.acceptableInput
@@ -85,6 +99,7 @@ GroupBox {
                 text: "Connect"
 
                 Layout.fillWidth: true
+                Layout.minimumHeight: root.touchTargetSize
 
                 enabled: !root.network.busy
                          && portInput.acceptableInput
@@ -100,6 +115,7 @@ GroupBox {
                 text: "Disconnect"
 
                 Layout.fillWidth: true
+                Layout.minimumHeight: root.touchTargetSize
 
                 enabled: root.network.busy
 
@@ -111,8 +127,8 @@ GroupBox {
             Layout.fillWidth: true
 
             Rectangle {
-                width: 12
-                height: 12
+                Layout.preferredWidth: 12
+                Layout.preferredHeight: 12
                 radius: 6
 
                 color: root.network.connected
@@ -138,6 +154,8 @@ GroupBox {
             Button {
                 text: "Ping peer"
 
+                Layout.minimumHeight: root.touchTargetSize
+
                 enabled: root.network.connected
 
                 onClicked: root.network.pingPeer()
@@ -153,6 +171,8 @@ GroupBox {
 
             Label {
                 text: "PSVP v2"
+
+                visible: !root.compactLayout
 
                 color: "#808080"
                 font.pixelSize: 12

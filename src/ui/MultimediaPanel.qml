@@ -10,6 +10,9 @@ GroupBox {
     required property QtObject camera
     required property QtObject stream
 
+    property bool compactLayout: false
+    property int touchTargetSize: 32
+
     title: "Multimedia"
 
     Connections {
@@ -29,6 +32,7 @@ GroupBox {
             id: multimediaTabs
 
             Layout.fillWidth: true
+            Layout.minimumHeight: root.touchTargetSize
 
             TabButton {
                 text: "Camera"
@@ -51,15 +55,21 @@ GroupBox {
 
             CameraPanel {
                 camera: root.camera
+                compactLayout: root.compactLayout
+                touchTargetSize: root.touchTargetSize
             }
 
             ImagePanel {
                 network: root.network
+                compactLayout: root.compactLayout
+                touchTargetSize: root.touchTargetSize
             }
 
             StreamPanel {
                 camera: root.camera
                 stream: root.stream
+                compactLayout: root.compactLayout
+                touchTargetSize: root.touchTargetSize
             }
         }
     }

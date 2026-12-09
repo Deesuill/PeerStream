@@ -2,6 +2,8 @@
 
 #include <QDebug>
 #include <QImage>
+#include <QCoreApplication>
+#include <QPermissions>
 
 CameraManager::CameraManager(QObject *parent) : QObject(parent)
 {
@@ -78,6 +80,17 @@ int CameraManager::frameHeight() const
 
 void CameraManager::refreshCameras()
 {
+    if (!cameraPermissionGranted())
+    {
+        m_devices.clear();
+        m_cameraNames.clear();
+
+        setStatus("Camera permission denied");
+
+        emit camerasChanged();
+        return;
+    }
+
     m_devices = QMediaDevices::videoInputs();
 
     m_cameraNames.clear();
@@ -149,6 +162,11 @@ void CameraManager::setVideoSink(QVideoSink *sink)
 
 void CameraManager::startCamera(int index)
 {
+    if (!cameraPermissionGranted())
+    {
+        requestCameraPermission();
+        return;
+    }
     if (active())
         return;
         
@@ -273,3 +291,62 @@ void CameraManager::resetStatistics()
     
     emit statisticsChanged();
 }
+
+bool CameraManager::cameraPermissionGranted() const
+{
+    #ifdef Q_OS_ANDROID
+        return qApp->checkPermission(QCameraPermission{}) == Qt::PermissionStatus::Granted;
+    #else
+        return true;
+    #endif
+}
+
+bool CameraManager::permissionPending() const
+{
+    return m_permissionpending;
+}
+
+void CameraManager::requestCameraPermission()
+{
+    #ifdef Q_OS_ANDROID
+        if(m_permissionpending)
+            return;
+
+        if (cameraPermissionGranted())
+        {
+            refreshCameras();
+            emit permissionChanged();
+            return;
+        }
+
+        m_permissionpending = true;
+
+        emit permissionChanged();
+
+        setStatus("Requesting camera permission");
+
+        qApp->requestPermission(QCameraPermission{}, this,
+            [this](const QPermission &permission)
+            {
+                m_permissionpending = false;
+
+                if (permission.status() == Qt::PermissionStatus::Granted)
+                {
+                    refreshCameras();
+                    setStatus("Camera permission granted");
+                }
+                else
+                {
+                    setStatus("Camera permission denied");
+                }
+
+                emit permissionChanged();
+            });
+    #else
+        refreshCameras();
+        emit permissionChanged();
+    #endif
+}
+
+
+//

@@ -8,6 +8,9 @@ GroupBox {
 
     required property QtObject network
 
+    property bool compactLayout: false
+    property int touchTargetSize: 32
+
     title: "Data transmission"
 
     function addMessage(author, message) {
@@ -57,31 +60,36 @@ GroupBox {
 
         spacing: 8
 
-        ListView {
-            id: messageList
-
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.minimumHeight: root.compactLayout ? 140 : 100
 
-            model: messageModel
+            ListView {
+                id: messageList
 
-            spacing: 6
+                anchors.fill: parent
 
-            clip: true
+                model: messageModel
 
-            ScrollBar.vertical: ScrollBar {}
+                spacing: 6
 
-            delegate: ChatMessage {
-                width: ListView.view.width
+                clip: true
+
+                ScrollBar.vertical: ScrollBar {}
+
+                delegate: ChatMessage {
+                    width: ListView.view.width
+                }
             }
-        }
 
-        Label {
-            text: "No messages yet"
+            Label {
+                anchors.centerIn: parent
 
-            visible: messageModel.count === 0
+                text: "No messages yet"
 
-            Layout.alignment: Qt.AlignHCenter
+                visible: messageModel.count === 0
+            }
         }
 
         RowLayout {
@@ -91,6 +99,7 @@ GroupBox {
                 id: messageInput
 
                 Layout.fillWidth: true
+                Layout.minimumHeight: root.touchTargetSize
 
                 placeholderText: "Enter a message..."
 
@@ -104,6 +113,8 @@ GroupBox {
             Button {
                 text: "Send"
 
+                Layout.minimumHeight: root.touchTargetSize
+
                 enabled: root.network.connected
                          && messageInput.text.trim().length > 0
 
@@ -114,6 +125,8 @@ GroupBox {
         Button {
             text: "Clear history"
 
+            Layout.fillWidth: root.compactLayout
+            Layout.minimumHeight: root.touchTargetSize
             Layout.alignment: Qt.AlignRight
 
             enabled: messageModel.count > 0

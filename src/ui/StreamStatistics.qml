@@ -8,12 +8,14 @@ GroupBox {
 
     required property QtObject stream
 
+    property bool compactLayout: false
+
     title: "Stream statistics"
 
     GridLayout {
         anchors.fill: parent
 
-        columns: 4
+        columns: root.compactLayout ? 2 : 4
 
         columnSpacing: 10
         rowSpacing: 6
@@ -23,6 +25,9 @@ GroupBox {
         }
         Label {
             text: root.stream.sendFps.toFixed(1)
+
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignRight
         }
 
         Label {
@@ -30,6 +35,9 @@ GroupBox {
         }
         Label {
             text: root.stream.receiveFps.toFixed(1)
+
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignRight
         }
 
         Label {
@@ -37,6 +45,9 @@ GroupBox {
         }
         Label {
             text: root.stream.sendMbps.toFixed(2) + " Mbps"
+
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignRight
         }
 
         Label {
@@ -44,6 +55,9 @@ GroupBox {
         }
         Label {
             text: root.stream.receiveMbps.toFixed(2) + " Mbps"
+
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignRight
         }
 
         Label {
@@ -51,6 +65,9 @@ GroupBox {
         }
         Label {
             text: root.stream.processingMs.toFixed(2) + " ms"
+
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignRight
         }
 
         Label {
@@ -58,6 +75,9 @@ GroupBox {
         }
         Label {
             text: root.stream.droppedFrames
+
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignRight
         }
 
         Label {
@@ -65,6 +85,9 @@ GroupBox {
         }
         Label {
             text: root.stream.processingDrops
+
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignRight
         }
 
         Label {
@@ -72,6 +95,9 @@ GroupBox {
         }
         Label {
             text: root.stream.networkDrops
+
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignRight
         }
 
         Label {
@@ -79,6 +105,9 @@ GroupBox {
         }
         Label {
             text: root.stream.missingFrames
+
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignRight
         }
     }
 }

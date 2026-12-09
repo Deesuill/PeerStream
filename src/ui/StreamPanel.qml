@@ -4,13 +4,19 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtMultimedia
 
-ColumnLayout {
+ScrollView {
     id: root
 
     required property QtObject camera
     required property QtObject stream
 
-    spacing: 8
+    property bool compactLayout: false
+    property int touchTargetSize: 32
+
+    clip: true
+    contentWidth: availableWidth
+
+    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
 
     function startStream() {
         const dimensions =
@@ -25,189 +31,205 @@ ColumnLayout {
         root.stream.startStreaming()
     }
 
-    Label {
-        text: "Remote live video"
+    ColumnLayout {
+        width: root.availableWidth
+        height: Math.max(root.availableHeight, implicitHeight)
 
-        font.bold: true
-    }
-
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        Layout.minimumHeight: 180
-
-        color: "#181818"
-        radius: 6
-
-        clip: true
-
-        VideoOutput {
-            id: remoteVideoOutput
-
-            anchors.fill: parent
-            anchors.margins: 4
-
-            fillMode: VideoOutput.PreserveAspectFit
-
-            Component.onCompleted: {
-                root.stream.setRemoteVideoSink(
-                    remoteVideoOutput.videoSink
-                )
-            }
-        }
+        spacing: 8
 
         Label {
-            anchors.centerIn: parent
+            text: "Remote live video"
 
-            text: root.stream.streaming
-                  ? "Transmitting local camera"
-                  : "Waiting for remote stream"
-
-            color: "#aaaaaa"
-
-            visible: !root.stream.receiving
+            font.bold: true
         }
 
         Rectangle {
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.margins: 10
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumHeight: root.compactLayout ? 220 : 180
 
-            width: liveLabel.implicitWidth + 16
-            height: liveLabel.implicitHeight + 8
+            color: "#181818"
+            radius: 6
 
-            radius: 4
+            clip: true
 
-            color: "#cc111111"
+            VideoOutput {
+                id: remoteVideoOutput
 
-            visible: root.stream.receiving
+                anchors.fill: parent
+                anchors.margins: 4
+
+                fillMode: VideoOutput.PreserveAspectFit
+
+                Component.onCompleted: {
+                    root.stream.setRemoteVideoSink(
+                        remoteVideoOutput.videoSink
+                    )
+                }
+            }
 
             Label {
-                id: liveLabel
-
                 anchors.centerIn: parent
 
-                text: "● LIVE"
+                text: root.stream.streaming
+                      ? "Transmitting local camera"
+                      : "Waiting for remote stream"
 
-                color: "#ef4444"
-                font.bold: true
+                color: "#aaaaaa"
+
+                visible: !root.stream.receiving
+            }
+
+            Rectangle {
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.margins: 10
+
+                width: liveLabel.implicitWidth + 16
+                height: liveLabel.implicitHeight + 8
+
+                radius: 4
+
+                color: "#cc111111"
+
+                visible: root.stream.receiving
+
+                Label {
+                    id: liveLabel
+
+                    anchors.centerIn: parent
+
+                    text: "● LIVE"
+
+                    color: "#ef4444"
+                    font.bold: true
+                }
             }
         }
-    }
 
-    RowLayout {
-        Layout.fillWidth: true
-
-        ColumnLayout {
+        GridLayout {
             Layout.fillWidth: true
 
-            Label {
-                text: "Target resolution"
-            }
+            columns: root.compactLayout && width < 330 ? 1 : 2
+            columnSpacing: 8
+            rowSpacing: 8
 
-            ComboBox {
-                id: resolutionSelector
-
+            ColumnLayout {
                 Layout.fillWidth: true
 
-                model: [
-                    "320 x 240",
-                    "640 x 480",
-                    "1280 x 720",
-                    "1920 x 1080"
-                ]
+                Label {
+                    text: "Target resolution"
+                }
 
-                enabled: !root.stream.streaming
+                ComboBox {
+                    id: resolutionSelector
+
+                    Layout.fillWidth: true
+                    Layout.minimumHeight: root.touchTargetSize
+
+                    model: [
+                        "320 x 240",
+                        "640 x 480",
+                        "1280 x 720",
+                        "1920 x 1080"
+                    ]
+
+                    enabled: !root.stream.streaming
+                }
             }
-        }
 
-        ColumnLayout {
-            Layout.fillWidth: true
-
-            Label {
-                text: "Target FPS"
-            }
-
-            ComboBox {
-                id: fpsSelector
-
+            ColumnLayout {
                 Layout.fillWidth: true
 
-                model: [
-                    "5",
-                    "10",
-                    "15",
-                    "20",
-                    "30"
-                ]
+                Label {
+                    text: "Target FPS"
+                }
 
-                currentIndex: 2
+                ComboBox {
+                    id: fpsSelector
 
-                enabled: !root.stream.streaming
+                    Layout.fillWidth: true
+                    Layout.minimumHeight: root.touchTargetSize
+
+                    model: [
+                        "5",
+                        "10",
+                        "15",
+                        "20",
+                        "30"
+                    ]
+
+                    currentIndex: 2
+
+                    enabled: !root.stream.streaming
+                }
             }
         }
-    }
 
-    RowLayout {
-        Layout.fillWidth: true
-
-        Button {
-            text: "Start streaming"
-
+        RowLayout {
             Layout.fillWidth: true
 
-            enabled: root.stream.canStart
+            Button {
+                text: "Start streaming"
 
-            onClicked: root.startStream()
-        }
+                Layout.fillWidth: true
+                Layout.minimumHeight: root.touchTargetSize
 
-        Button {
-            text: "Stop streaming"
+                enabled: root.stream.canStart
 
-            Layout.fillWidth: true
+                onClicked: root.startStream()
+            }
 
-            enabled: root.stream.streaming
+            Button {
+                text: "Stop streaming"
 
-            onClicked: root.stream.stopStreaming()
-        }
-    }
+                Layout.fillWidth: true
+                Layout.minimumHeight: root.touchTargetSize
 
-    Label {
-        text: "Start the camera first"
+                enabled: root.stream.streaming
 
-        visible: !root.camera.active
-                 && !root.stream.receiving
-
-        color: "#808080"
-    }
-
-    RowLayout {
-        Layout.fillWidth: true
-
-        Rectangle {
-            width: 10
-            height: 10
-            radius: 5
-
-            color: root.stream.streaming
-                   || root.stream.receiving
-                   ? "#22c55e"
-                   : "#808080"
+                onClicked: root.stream.stopStreaming()
+            }
         }
 
         Label {
-            text: root.stream.status
+            text: "Start the camera first"
 
+            visible: !root.camera.active
+                     && !root.stream.receiving
+
+            color: "#808080"
+        }
+
+        RowLayout {
             Layout.fillWidth: true
 
-            wrapMode: Text.WordWrap
-            textFormat: Text.PlainText
+            Rectangle {
+                Layout.preferredWidth: 10
+                Layout.preferredHeight: 10
+                radius: 5
+
+                color: root.stream.streaming
+                       || root.stream.receiving
+                       ? "#22c55e"
+                       : "#808080"
+            }
+
+            Label {
+                text: root.stream.status
+
+                Layout.fillWidth: true
+
+                wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
+            }
         }
-    }
 
-    StreamStatistics {
-        Layout.fillWidth: true
+        StreamStatistics {
+            Layout.fillWidth: true
 
-        stream: root.stream
+            stream: root.stream
+            compactLayout: root.compactLayout
+        }
     }
 }

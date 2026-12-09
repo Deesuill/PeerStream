@@ -4,17 +4,23 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
 
-ColumnLayout {
+ScrollView {
     id: root
 
     required property QtObject network
+
+    property bool compactLayout: false
+    property int touchTargetSize: 32
 
     property int localImageRevision: 0
     property int remoteImageRevision: 0
 
     property string imageStatus: "No images transferred"
 
-    spacing: 8
+    clip: true
+    contentWidth: availableWidth
+
+    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
 
     Connections {
         target: root.network
@@ -35,105 +41,148 @@ ColumnLayout {
         }
     }
 
-    Label {
-        text: "Last sent image"
+    ColumnLayout {
+        width: root.availableWidth
+        height: Math.max(root.availableHeight, implicitHeight)
 
-        font.bold: true
-    }
+        spacing: 8
 
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        Layout.preferredHeight: 200
+        TabBar {
+            id: imageTabs
 
-        color: "#181818"
-        radius: 6
+            Layout.fillWidth: true
+            Layout.minimumHeight: root.touchTargetSize
 
-        clip: true
+            visible: root.compactLayout
 
-        Image {
-            anchors.fill: parent
-            anchors.margins: 4
+            TabButton {
+                text: "Sent"
+            }
 
-            fillMode: Image.PreserveAspectFit
+            TabButton {
+                text: "Received"
+            }
+        }
 
-            cache: false
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
 
-            source: root.localImageRevision > 0
-                    ? "image://peerstream/local/"
-                      + root.localImageRevision
-                    : ""
+            visible: !root.compactLayout
+                     || imageTabs.currentIndex === 0
+
+            Label {
+                text: "Last sent image"
+
+                font.bold: true
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumHeight: root.compactLayout ? 220 : 120
+                Layout.preferredHeight: 200
+
+                color: "#181818"
+                radius: 6
+
+                clip: true
+
+                Image {
+                    anchors.fill: parent
+                    anchors.margins: 4
+
+                    fillMode: Image.PreserveAspectFit
+
+                    cache: false
+
+                    source: root.localImageRevision > 0
+                            ? "image://peerstream/local/"
+                              + root.localImageRevision
+                            : ""
+                }
+
+                Label {
+                    anchors.centerIn: parent
+
+                    text: "No image sent"
+
+                    color: "#aaaaaa"
+
+                    visible: root.localImageRevision === 0
+                }
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            visible: !root.compactLayout
+                     || imageTabs.currentIndex === 1
+
+            Label {
+                text: "Last received image"
+
+                font.bold: true
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumHeight: root.compactLayout ? 220 : 120
+                Layout.preferredHeight: 200
+
+                color: "#181818"
+                radius: 6
+
+                clip: true
+
+                Image {
+                    anchors.fill: parent
+                    anchors.margins: 4
+
+                    fillMode: Image.PreserveAspectFit
+
+                    cache: false
+
+                    source: root.remoteImageRevision > 0
+                            ? "image://peerstream/remote/"
+                              + root.remoteImageRevision
+                            : ""
+                }
+
+                Label {
+                    anchors.centerIn: parent
+
+                    text: "No image received"
+
+                    color: "#aaaaaa"
+
+                    visible: root.remoteImageRevision === 0
+                }
+            }
+        }
+
+        Button {
+            text: "Select & send image"
+
+            Layout.fillWidth: true
+            Layout.minimumHeight: root.touchTargetSize
+
+            enabled: root.network.connected
+
+            onClicked: imageDialog.open()
         }
 
         Label {
-            anchors.centerIn: parent
+            text: root.imageStatus
 
-            text: "No image sent"
+            Layout.fillWidth: true
 
-            color: "#aaaaaa"
-
-            visible: root.localImageRevision === 0
+            wrapMode: Text.WordWrap
+            textFormat: Text.PlainText
         }
-    }
-
-    Label {
-        text: "Last received image"
-
-        font.bold: true
-    }
-
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        Layout.preferredHeight: 200
-
-        color: "#181818"
-        radius: 6
-
-        clip: true
-
-        Image {
-            anchors.fill: parent
-            anchors.margins: 4
-
-            fillMode: Image.PreserveAspectFit
-
-            cache: false
-
-            source: root.remoteImageRevision > 0
-                    ? "image://peerstream/remote/"
-                      + root.remoteImageRevision
-                    : ""
-        }
-
-        Label {
-            anchors.centerIn: parent
-
-            text: "No image received"
-
-            color: "#aaaaaa"
-
-            visible: root.remoteImageRevision === 0
-        }
-    }
-
-    Button {
-        text: "Select & send image"
-
-        Layout.fillWidth: true
-
-        enabled: root.network.connected
-
-        onClicked: imageDialog.open()
-    }
-
-    Label {
-        text: root.imageStatus
-
-        Layout.fillWidth: true
-
-        wrapMode: Text.WordWrap
-        textFormat: Text.PlainText
     }
 
     FileDialog {

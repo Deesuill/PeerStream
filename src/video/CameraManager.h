@@ -23,6 +23,8 @@ class CameraManager : public QObject
     Q_PROPERTY(double fps READ fps NOTIFY statisticsChanged)
     Q_PROPERTY(int frameWidth READ frameWidth NOTIFY statisticsChanged)
     Q_PROPERTY(int frameHeight READ frameHeight NOTIFY statisticsChanged)
+    Q_PROPERTY(bool cameraPermissionGranted READ cameraPermissionGranted NOTIFY permissionChanged)
+    Q_PROPERTY(bool permissionPending READ permissionPending NOTIFY permissionChanged)
 
     public:
         explicit CameraManager(QObject *parent = nullptr);
@@ -40,6 +42,11 @@ class CameraManager : public QObject
         Q_INVOKABLE void stopCamera();
         Q_INVOKABLE void setVideoSink(QVideoSink *sink);
 
+        bool cameraPermissionGranted() const;
+        bool permissionPending() const;
+
+        Q_INVOKABLE void requestCameraPermission();
+
     signals:
         void camerasChanged();
         void activeChanged();
@@ -47,6 +54,8 @@ class CameraManager : public QObject
         void statisticsChanged();
 
         void frameCaptured(const QVideoFrame &frame);
+
+        void permissionChanged();
 
     private slots:
         void onFrameChanged(const QVideoFrame &frame);
@@ -76,4 +85,6 @@ class CameraManager : public QObject
         
         void setStatus(const QString &status);
         void resetStatistics();
+
+        bool m_permissionpending = false;
 };
