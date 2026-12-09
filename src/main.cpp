@@ -60,6 +60,26 @@ int main(int argc, char *argv[])
         &streamManager
     );
 
+    #ifdef Q_OS_ANDROID
+        QObject::connect(
+            &app,
+            &QGuiApplication::applicationStateChanged,
+            &cameraManager,
+            [&](Qt::ApplicationState state)
+            {
+                if (state == Qt::ApplicationHidden || Qt::ApplicationSuspended)
+                {
+                    streamManager.stopStreaming();
+                    cameraManager.stopCamera();
+                }
+                else if (state == Qt::ApplicationActive)
+                {
+                    cameraManager.refreshCameras();
+                }
+            }
+        );
+    #endif
+
     QObject::connect(
         &engine,
         &QQmlApplicationEngine::objectCreationFailed,
