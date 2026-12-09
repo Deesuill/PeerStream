@@ -440,13 +440,25 @@ void NetworkManager::sendImage(const QUrl &fileUrl)
         return;
     }
 
-    if (!fileUrl.isLocalFile())
+    QString imagePath;
+
+    if (fileUrl.isLocalFile())
     {
-        emit imageError("Invalid local file URL");
+        imagePath = fileUrl.toLocalFile();
+    }
+    #ifdef Q_OS_ANDROID
+    else if (fileUrl.scheme() == "content")
+    {
+        imagePath = fileUrl.toString();
+    }
+    #endif
+    else
+    {
+        emit imageError("Unsupported image URL");
         return;
     }
 
-    QImageReader reader(fileUrl.toLocalFile());
+    QImageReader reader(imagePath);
 
     reader.setAutoTransform(true);
 
